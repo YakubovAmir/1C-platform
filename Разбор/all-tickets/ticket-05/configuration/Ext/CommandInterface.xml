@@ -1,0 +1,13 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<CommandInterface xmlns="http://v8.1c.ru/8.3/xcf/extrnprops" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.20">
+	<SubsystemsOrder>
+		<Subsystem>Subsystem.ОперативныйУчет</Subsystem>
+		<Subsystem>Subsystem.БухгалтерскийУчет</Subsystem>
+		<Subsystem>Subsystem.Расчеты</Subsystem>
+		<Subsystem>Subsystem.БизнесПроцессы</Subsystem>
+		<Subsystem>Subsystem.Сервис</Subsystem>
+		<Subsystem>e5ab4d39-d1f8-486d-af87-a22a2e87b50a</Subsystem>
+		<Subsystem>9a04c5f7-9118-44de-bd88-27b4dc3c30d8</Subsystem>
+		<Subsystem>4cf80016-ce75-484c-9790-dfdbe71858f6</Subsystem>
+	</SubsystemsOrder>
+</CommandInterface>

@@ -1,0 +1,1214 @@
+[
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "286ddc9e96477e35fcf473e2409daca7793dc59da04e4c4d311c7db83b864950",
+    "lines": 16
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\BusinessProcesses\\БизнесПроцессПродажиТовара\\Forms\\ФормаБизнесПроцесса\\Ext\\Form\\Module.bsl",
+    "sha256": "fec46e97737e528cd0c6d20f6d72d63ab935a707e3e02881aeb818f8eec0ae33",
+    "lines": 28
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\Catalogs\\ФизическиеЛица\\Commands\\УстановитьСотрудникаТекущим\\Ext\\CommandModule.bsl",
+    "sha256": "37ece5da7b7583dce645d9dc7a5bc1934f6df482f316750bea4f25d4971b3c13",
+    "lines": 10
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "9cabe96fb466aab41c27198b32330a37be2c8af60de65913b56116235ce69040",
+    "lines": 123
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "82a24768ce0591f714af208ca57934e8df04db37ab670957e296bf3fea855886",
+    "lines": 25
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "1795876ade606b53fbc12c1ef14921e9416760465ae7267099e703ff4f74fa89",
+    "lines": 62
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\Documents\\НачислениеЗарплаты\\Forms\\ФормаДокумента\\Ext\\Form\\Module.bsl",
+    "sha256": "f7b39c0c0e5575c4084bcae594ee323d5787b45a84d0534a9256ef79574e45c5",
+    "lines": 36
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "af3f7d71c68e1340b5e838ea9918ac53bfc98677c3cc82f9d20c8fb665e3b3b1",
+    "lines": 95
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "2e4b644229c3033d210f3ae6e165f5e98ba46dcc51faedc960665389c756dc6e",
+    "lines": 361
+  },
+  {
+    "ticket": 1,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-01\\configuration\\Tasks\\ЗадачиИсполнителей\\Forms\\ФормаЗадачи\\Ext\\Form\\Module.bsl",
+    "sha256": "0a2c786554db966178c91e26295d72ff4947da3872ace00a633af5958c945e00",
+    "lines": 9
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\Ext\\ManagedApplicationModule.bsl",
+    "sha256": "e17c2fe54ad79b8ea674849e8bbc722b7fa1a6637dd96e76584f11a2f4e2885f",
+    "lines": 19
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "cbca4f102f2209c9196683dac5b9054d4fc80b02ea1d428e4e0cf6138ac7e941",
+    "lines": 17
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "e16886c6ba6513caee12ccfc2cd375345d0e10739ea11bd3ee300b1073f77e3d",
+    "lines": 72
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\CommonModules\\Сервер\\Ext\\Module.bsl",
+    "sha256": "6e0120eea3aefaeb908976e4250b3ab373ad272dc66848368d592ca6eef35df2",
+    "lines": 45
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "aed756ddf3e678dc53a9bf8fd7d25201dd53e3f7898e691cb01efa5d289d66cf",
+    "lines": 24
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\Documents\\ВыплатаЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "21f6f34e494ee5c66c4d4b796165b4f0ef93bd085c9f20caaf6a14ac134e07b3",
+    "lines": 17
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\Documents\\ВыплатаЗарплаты\\Forms\\ФормаДокумента\\Ext\\Form\\Module.bsl",
+    "sha256": "2d70aa825a18bc983b404d46c9620b422a8d48fcd44b98ef17c3caaa09ea020c",
+    "lines": 32
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\Documents\\Затраты\\Ext\\ObjectModule.bsl",
+    "sha256": "db51cd60789d49a9e06892765a1f95d8ec65b84a99e6dad432d66f9f46361515",
+    "lines": 33
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "52913b03f6e0ddd02583bd682e8f840936059bdb003fd8f39a5ba0dac90f84c4",
+    "lines": 188
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "15d42dd5c650c90f005e070a5d0304db0bf03edbade3351e102727fc74121635",
+    "lines": 79
+  },
+  {
+    "ticket": 2,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-02\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "a61322638270f5cd1e396fe4327071fa4a77ad13f6cb2c9230be516d3bb24347",
+    "lines": 262
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\AccountingRegisters\\Управленческий\\Ext\\RecordSetModule.bsl",
+    "sha256": "f1945cd6c19e56b3c1c78943ef5ec18116907a4ca1efc40a57d48ab1db7adfc5",
+    "lines": 0
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\AccountingRegisters\\Управленческий\\Forms\\ФормаСпискаДвиженияКонтрагента\\Ext\\Form\\Module.bsl",
+    "sha256": "bd7e71cc29922437c74e0965ad6c964333bd8aadf90fe83429a4d09de0bac076",
+    "lines": 5
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\Catalogs\\Контрагенты\\Commands\\ДвиженияБУ\\Ext\\CommandModule.bsl",
+    "sha256": "2fac3e9ad4582acad8ebb4d2b8ac68b2349fbc7f7172f9802325a4b283b04485",
+    "lines": 8
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "b9a186b5e91c9957771cf9c6e848061e394176622eae11aa2379d2ff199bcffb",
+    "lines": 80
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "d12021db7fa1a5459982530d327c4bd9d11b68efa7f71b70d6f539082f9618b5",
+    "lines": 25
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\DataProcessors\\КорректировкаЗадолженности\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "ab9c08f89999049859bb0cc4bcd5d43f210d56c7a207d1e1aeb2a603c458dd5b",
+    "lines": 107
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\Documents\\ИзменениеУчетнойПолитики\\Ext\\ObjectModule.bsl",
+    "sha256": "3e2a1644fc84f5a9c409306ddd9c6431338d9910247ec21bca28e0090a71dda8",
+    "lines": 74
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "e770af5bbb56e991d3d55e5aa75aaaf4ccb4f09ef7914080039b5b8daba29f7c",
+    "lines": 103
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\Documents\\ПриходДенег\\Ext\\ObjectModule.bsl",
+    "sha256": "daf7ea899b41e4f36123e84c88c958ec20cf912b82b7a6364cef54f1b2e0747e",
+    "lines": 108
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "6fc22b8a042bfe446d3de7a844782546c3f9675c2c29bfd0a28ebf932895d9a7",
+    "lines": 62
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\Documents\\ПриходнаяНакладная\\Forms\\ФормаДокумента\\Ext\\Form\\Module.bsl",
+    "sha256": "864b669caf0e8c214fbae7dac2ffe5faf44c0854d6434d6827c9c8d6b3e32ceb",
+    "lines": 15
+  },
+  {
+    "ticket": 3,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-03\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "06db19b0420ccc3e8a47eecabff561680f70ec59b95bc8a908f5307ac1c51e7e",
+    "lines": 146
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "f1945cd6c19e56b3c1c78943ef5ec18116907a4ca1efc40a57d48ab1db7adfc5",
+    "lines": 0
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\Catalogs\\ФизическиеЛица\\Forms\\ФормаЭлемента\\Ext\\Form\\Module.bsl",
+    "sha256": "ab6427d2b8ed1500345ad8b86ac39b9f38c772ffa0c90c17195eff9a85484a88",
+    "lines": 71
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "0271251753d599fae9acccfdbbb9d6910f0756483728d48113f201e1d45e42a3",
+    "lines": 93
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "8f8e04245f87ccfa2a969ecc0875f5fcab27fd0fa367bb0ca05cd1e35ae62381",
+    "lines": 21
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "2148b15a6bd32bfc632b641809b35a8bd9bb67840ca9d91064c34c234921a064",
+    "lines": 12
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\Documents\\КупляПродажа\\Ext\\ObjectModule.bsl",
+    "sha256": "f6754d9b6ea32b9f8aba87d9ec10f5ed25eafe7797d500b14456e8eec7d8f0e1",
+    "lines": 151
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "3521b0435afdc3af78cffc3e8f69dcb016edb83e8470584d8caefa1918a03b9a",
+    "lines": 97
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "39b1ccf20abcf5f27ab734dfefff5ed9683c6e25b23ce4837f92a9afcb1fd993",
+    "lines": 83
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "31702ef6d9ae18a784439b9e91869488591380a5c9e1b042a8d8d76f1936ad76",
+    "lines": 137
+  },
+  {
+    "ticket": 4,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-04\\configuration\\Documents\\РасходнаяНакладная\\Forms\\ФормаСписка\\Ext\\Form\\Module.bsl",
+    "sha256": "687404fe441c5c104728e427c9d7b7c133a0b7dcc2ecfccef552a23b5b261d50",
+    "lines": 5
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "12ef1fef62ce3fbe0cc0694e872994eebfb0186a51ba2027d8168b634e8df71a",
+    "lines": 17
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\BusinessProcesses\\БизнесПроцессПродажиТовара\\Forms\\ФормаБизнесПроцесса\\Ext\\Form\\Module.bsl",
+    "sha256": "5b00e2cfb5f8f29a976371f37cb97f11dbdff7cb93c9104d84b6203694a8dc6b",
+    "lines": 26
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\Catalogs\\ФизическиеЛица\\Commands\\УстановитьСотрудникаТекущим\\Ext\\CommandModule.bsl",
+    "sha256": "4d54fa1771d67788cc2c6b13a1ea6e14ac3cd5bc70f6516611800cdc0500e478",
+    "lines": 11
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "c5ed99c2cbfd265435668b5f8300a14b77f32ab0f4780e0c3eaceb5fc31beeb7",
+    "lines": 147
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "19fa7eab028bb3e405263c4d92e86ee3baa0928328f16b054e44173bf6ba3090",
+    "lines": 32
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "dee5b19a2ce8b0bcc9c458540e378d0e30a9c63f8ac93f638db928640542113c",
+    "lines": 35
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\Documents\\ПриходДенег\\Ext\\ObjectModule.bsl",
+    "sha256": "d3afb622bc4d376d20809883a0b5f5aa7b6cd059f562622a35ca4cefb4039113",
+    "lines": 65
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "b57544bf3ae28d624656c7bedcbda568b7473164ee7f8e9084641c66212e9d6e",
+    "lines": 20
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "74f86ab7504cf6b15b0eab668395724260160e8a344e57e5ff3420597d47ff4a",
+    "lines": 259
+  },
+  {
+    "ticket": 5,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-05\\configuration\\Tasks\\ЗадачиИсполнителей\\Forms\\ФормаЗадачи\\Ext\\Form\\Module.bsl",
+    "sha256": "64bd63d491d3cd7368ac90d2bd98909c8f3cdb275ee9222c9c6f0c18f249cfa1",
+    "lines": 9
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "f1945cd6c19e56b3c1c78943ef5ec18116907a4ca1efc40a57d48ab1db7adfc5",
+    "lines": 0
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\AccountingRegisters\\Управленческий\\Ext\\RecordSetModule.bsl",
+    "sha256": "f1945cd6c19e56b3c1c78943ef5ec18116907a4ca1efc40a57d48ab1db7adfc5",
+    "lines": 0
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\AccumulationRegisters\\ОплатыПассажиров\\Ext\\RecordSetModule.bsl",
+    "sha256": "7effec32abb1167fdc7a4f47cd6ff0f7aca80622fa74786294cf5ca270766557",
+    "lines": 76
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\Catalogs\\Номенклатура\\Forms\\ДопФормаВыбора\\Ext\\Form\\Module.bsl",
+    "sha256": "b20558ccdc3a69f104c71974a3efdf4bd8c2d045b9c9da37de47d5f12d50e5d0",
+    "lines": 25
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "e310882abc7ac02ffb4e9d2a106caebf57df66b00b6e76a09152099caf38d710",
+    "lines": 56
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "48b20aac0ee9630324c3f9c294c0f6cbc294d1d95a5241a2341c1364e6ac5686",
+    "lines": 32
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "54c1a4f1e81c1329c97f8d193da785e6d7ebe967323adb42663321e5d8762d8b",
+    "lines": 121
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\Documents\\ОплатыПассажиров\\Ext\\ObjectModule.bsl",
+    "sha256": "460366b01edb264f2d6a6b62f76234dec592e233f80a346ccbd94ceb70830d76",
+    "lines": 17
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "8c9aaa1a599f596cd7f12c17940fbae4a7b520761b26f13d62f0479e6a556330",
+    "lines": 80
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "8f41b0893d4d82c00df4b74afb3740e37c86af5b6afecc577d80e0177e717806",
+    "lines": 267
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\Documents\\РасходнаяНакладная\\Forms\\ФормаДокумента\\Ext\\Form\\Module.bsl",
+    "sha256": "d0a4560f34a51b3f0099ed445f051e273e1f748d0ca52f32de47e5f6ba7c07ff",
+    "lines": 23
+  },
+  {
+    "ticket": 6,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-06\\configuration\\InformationRegisters\\СоставСтеллажей\\Ext\\RecordSetModule.bsl",
+    "sha256": "f1945cd6c19e56b3c1c78943ef5ec18116907a4ca1efc40a57d48ab1db7adfc5",
+    "lines": 0
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\Catalogs\\Номенклатура\\Forms\\ФормаПодбора\\Ext\\Form\\Module.bsl",
+    "sha256": "8ca62c46d46a6823a922648a2b2e5c00809152f15af7a4dd547fcdc5c300b836",
+    "lines": 55
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "5689bee3222ff3665a7a035946ccb4926881aaf8d1ffe933491a9bb455a2227f",
+    "lines": 176
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "6f61984d70376a64fab7ecbd1e567ac512833f026df4174f0ac99fd13012e265",
+    "lines": 25
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "30c8aafa3d1a3fc85e2fc64ff657e850e12cb08dcb9bf09eb117d7f47c8d5711",
+    "lines": 39
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\Documents\\ПриходДенег\\Ext\\ObjectModule.bsl",
+    "sha256": "5bed8472af920935e0f80911b8a468e7eadeb5a949555d11f7f074efc0b9c218",
+    "lines": 75
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "1f5095be3352fb1964fbb1c5bef7b1e8fdd893097737fe4bfb13ccc43b154d33",
+    "lines": 36
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "c7a658638b173cfef049f0fee5ce6184e6cf74d232d9f72fa6e773bc9a7877d2",
+    "lines": 183
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\Documents\\РасходнаяНакладная\\Forms\\ФормаДокумента\\Ext\\Form\\Module.bsl",
+    "sha256": "0c5539598a69699132e3daed307626cc9971820af4e85f7ab743d4743a3ecef7",
+    "lines": 17
+  },
+  {
+    "ticket": 7,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-07\\configuration\\Documents\\Табель\\Ext\\ObjectModule.bsl",
+    "sha256": "23edfa709a0cfcfb35c228158a75cfb2e567bfae92ec8840b77ef1fca305895e",
+    "lines": 33
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "470e1df63121d6d50f5a1723a41d5f4409af405979cef73bef6d7a0d42552be3",
+    "lines": 17
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\CommonModules\\ОперативныйУчет\\Ext\\Module.bsl",
+    "sha256": "a5e9f627761060069af84043cdca7cde3d9d3810bc711c957f64306091f07084",
+    "lines": 66
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "460f72fa96be778f0f3e2fbdbef47993c118397d26b707c2d6deebab68930198",
+    "lines": 147
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "f0cd71aa730a4b6723b2591f971d803183a9dcf6dd57db577d55d5fa884280c0",
+    "lines": 34
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "e73ae6b553a1761b4fc083dd883e0f3397a6572accd110b9d74a067508584cd7",
+    "lines": 12
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\Documents\\Бюджет\\Ext\\ObjectModule.bsl",
+    "sha256": "a2e09e638e378557c86603da0d3ef10ab6a568d210c3d80b6d6f98e3420c2cb8",
+    "lines": 53
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "27976684bed145ed1b2d91e1bfabccb3e9149ea03c51efd56328946483052fa2",
+    "lines": 36
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\Documents\\ПриходДенег\\Ext\\ObjectModule.bsl",
+    "sha256": "f75b097dfca5e6b3d1de902a758b2cef97bc226c658e19d22966e7b2e07b79a6",
+    "lines": 2
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\Documents\\ПриходДенег\\Forms\\ФормаДокумента\\Ext\\Form\\Module.bsl",
+    "sha256": "1bc69d330c79a269ef2e85b3b1c0465b353e381454b53235f15553a70adaeae3",
+    "lines": 11
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "cefcb4c7a5604e9d3f2ead57e6b5b817f27abe64229f14798323efdfd1552c50",
+    "lines": 20
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\Documents\\РасходДенег\\Ext\\ObjectModule.bsl",
+    "sha256": "f75b097dfca5e6b3d1de902a758b2cef97bc226c658e19d22966e7b2e07b79a6",
+    "lines": 2
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "dbe91192021ea41d81a2c89bc64063d6328a909ed1959bfe4313d12769157ac7",
+    "lines": 121
+  },
+  {
+    "ticket": 8,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-08\\configuration\\Documents\\РасходнаяНакладная\\Forms\\ФормаДокумента\\Ext\\Form\\Module.bsl",
+    "sha256": "41a671b5b33a28166375a380961286c5245fd1f1b824a84c08e838610793fea9",
+    "lines": 11
+  },
+  {
+    "ticket": 9,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-09\\configuration\\Catalogs\\ФизическиеЛица\\Forms\\ФормаЭлемента\\Ext\\Form\\Module.bsl",
+    "sha256": "0c4d80946dd143616ab393f99d4b77b815be001d5d5e43e3f2c816048f088748",
+    "lines": 34
+  },
+  {
+    "ticket": 9,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-09\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "817e62a97752ad09072ad1afe8bfa4a623503e8fd5a587a84174689b17dff7e8",
+    "lines": 86
+  },
+  {
+    "ticket": 9,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-09\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "e903bede0ff29c71c59c2581561d362f10dd6d4b2b14cde07c414da759a03d54",
+    "lines": 27
+  },
+  {
+    "ticket": 9,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-09\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 9,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-09\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "35c939479232f7f94c48ddf2df74a15dee8a3de9ae24266f09b2568fbff4ec41",
+    "lines": 128
+  },
+  {
+    "ticket": 9,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-09\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 9,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-09\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "04ea93452abbe0c8b2cd860919272f21a72433d41cf8827a63263a2ec95a5311",
+    "lines": 80
+  },
+  {
+    "ticket": 9,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-09\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "5fa63664acdfd1475ceff64faa623f6f9da620e74126736dca67b371f01e8e6a",
+    "lines": 254
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "286ddc9e96477e35fcf473e2409daca7793dc59da04e4c4d311c7db83b864950",
+    "lines": 16
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\BusinessProcesses\\БизнесПроцессВыдачиАванса\\Forms\\ФормаБизнесПроцесса\\Ext\\Form\\Module.bsl",
+    "sha256": "e46b98f43f5bea4c0d43906cef537e04993fc2b13658b6baec12b522f615e08b",
+    "lines": 29
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\Catalogs\\ФизическиеЛица\\Commands\\УстановитьСотрудникаТекущим\\Ext\\CommandModule.bsl",
+    "sha256": "444f2eaaf43592c2544f9a97de6742c72abcbf618bd174262d66ce51d04662ae",
+    "lines": 11
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "c4cc13919c2464f7d03fb2e3b749181ca43b9fde87495129f1414ef95f1ee755",
+    "lines": 98
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "a81e9d7f6e66d6f9eea36079a3ac9bc3a60d295bf5c2cdc064eeee16ecda4ec3",
+    "lines": 26
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\Documents\\Комплектация\\Ext\\ObjectModule.bsl",
+    "sha256": "a83ad5b4354d3283ffea9658cc77ecab7407a74d905a4db891ccde7e9ab00516",
+    "lines": 19
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "9f318608bd696db69723f3c1d4907bb35873801667ee026a6f9cc5ff8d29349b",
+    "lines": 53
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\Documents\\Отправление\\Ext\\ObjectModule.bsl",
+    "sha256": "256461b8c5e15a19107f9750611058e0b6bbc570ddf7926e6a503087d2371d01",
+    "lines": 115
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\Documents\\Прибытие\\Ext\\ObjectModule.bsl",
+    "sha256": "a2a1c31d3af392810bbfdf4f80af58f1e60f1a40fe03edac21823350de6097f3",
+    "lines": 115
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "8410682fe0ccef2ba23d8fdae563c502a365098376379c1e6b5f99bec3193489",
+    "lines": 77
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "02e9f2c0475d2777ba3cb8d42b4671ca629faeceaf4a96e492e9413d4d9229f6",
+    "lines": 131
+  },
+  {
+    "ticket": 10,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-10\\configuration\\Tasks\\ЗадачиИсполнителей\\Forms\\ФормаЗадачи\\Ext\\Form\\Module.bsl",
+    "sha256": "844bb3d9be57eaf6ecce39eb1de9153f4967f5e9367bd7b37d360def04bd7e69",
+    "lines": 9
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "286ddc9e96477e35fcf473e2409daca7793dc59da04e4c4d311c7db83b864950",
+    "lines": 16
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\BusinessProcesses\\БизнесПроцессЗакупкиТовара\\Forms\\ФормаБизнесПроцесса\\Ext\\Form\\Module.bsl",
+    "sha256": "e46b98f43f5bea4c0d43906cef537e04993fc2b13658b6baec12b522f615e08b",
+    "lines": 29
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Catalogs\\ФизическиеЛица\\Commands\\УстановитьСотрудникаТекущим\\Ext\\CommandModule.bsl",
+    "sha256": "444f2eaaf43592c2544f9a97de6742c72abcbf618bd174262d66ce51d04662ae",
+    "lines": 11
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "5ffeef6b13a3b272fa72c90be1b458f3c83bb9f5eeb4405c9b8aa0017641e8b9",
+    "lines": 116
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "3c4d11a78d4ac6e8c12fd90f70cc937af6bf8580fedae17d494758f3f8a3c1ce",
+    "lines": 59
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "b6e53bb217b608a8b30e3ba3459f9a1200cbd6c2530356851863866df9227d19",
+    "lines": 31
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Documents\\Отправление\\Ext\\ObjectModule.bsl",
+    "sha256": "79330001ec190e1cc2ff43125357c73c09b8af7149018bf948922841efdf5e2d",
+    "lines": 115
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Documents\\Прибытие\\Ext\\ObjectModule.bsl",
+    "sha256": "d4a8d71dc61ba20afb5df9ab414d04aabcfb83db19a20b5b3bc37ae826ee2cc3",
+    "lines": 68
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Documents\\ПриходДенег\\Ext\\ObjectModule.bsl",
+    "sha256": "ad57d1111cdd46a16d35117a7c6a43ccf6aacb046c108e4bb0c831892f71c906",
+    "lines": 88
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "01365c44a2fbd3c4650ac9e5d278dcdff4ab5b52d06750b89cade3fe40949d1e",
+    "lines": 36
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "1278c418f8279860db4ec83cded712b56bea650241f2bdaa4468465aec2981d8",
+    "lines": 56
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Documents\\Табель\\Ext\\ObjectModule.bsl",
+    "sha256": "90f34b9aa7f3dde1335350db02010154560ea9e11e7163917a8dac6134fc2261",
+    "lines": 29
+  },
+  {
+    "ticket": 11,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-11\\configuration\\Tasks\\ЗадачиИсполнителей\\Forms\\ФормаЗадачи\\Ext\\Form\\Module.bsl",
+    "sha256": "844bb3d9be57eaf6ecce39eb1de9153f4967f5e9367bd7b37d360def04bd7e69",
+    "lines": 9
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "286ddc9e96477e35fcf473e2409daca7793dc59da04e4c4d311c7db83b864950",
+    "lines": 16
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\BusinessProcesses\\БизнесПроцессВыплатыЗарплаты\\Forms\\ФормаБизнесПроцесса\\Ext\\Form\\Module.bsl",
+    "sha256": "e46b98f43f5bea4c0d43906cef537e04993fc2b13658b6baec12b522f615e08b",
+    "lines": 29
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\Catalogs\\ФизическиеЛица\\Commands\\УстановитьСотрудникаТекущим\\Ext\\CommandModule.bsl",
+    "sha256": "444f2eaaf43592c2544f9a97de6742c72abcbf618bd174262d66ce51d04662ae",
+    "lines": 11
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "b6156b03cf80255ce561c43a77074f7dd962fb80195ea284d4503537183b9e9a",
+    "lines": 188
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "03eaa289ab389fc6f17c7b1fda1f33445a3e4ea41743a1f6f87f7d474d26df7a",
+    "lines": 24
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\Documents\\ЗаказПокупателя\\Ext\\ObjectModule.bsl",
+    "sha256": "0dc34d000198475f6e47e625f282cd30708fec1eaf75ab78f980d9c16d178be4",
+    "lines": 33
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "f932a564b1a286c96daa03ddd2134557c35929adf5e96d2f3a6c250e99e41401",
+    "lines": 39
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "335fc1027bd1f3e6b78eb21e0a7417f59e218000c4da98d739f54b76533ae240",
+    "lines": 194
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "62bf57248f5e0e271e86ae28d2254eeda23dfc6a5df0a63354b6624cb63f80a1",
+    "lines": 269
+  },
+  {
+    "ticket": 12,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-12\\configuration\\Tasks\\ЗадачиИсполнителей\\Forms\\ФормаЗадачи\\Ext\\Form\\Module.bsl",
+    "sha256": "844bb3d9be57eaf6ecce39eb1de9153f4967f5e9367bd7b37d360def04bd7e69",
+    "lines": 9
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "286ddc9e96477e35fcf473e2409daca7793dc59da04e4c4d311c7db83b864950",
+    "lines": 16
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\BusinessProcesses\\БизнесПроцессВыплатыЗарплаты\\Forms\\ФормаБизнесПроцесса\\Ext\\Form\\Module.bsl",
+    "sha256": "e46b98f43f5bea4c0d43906cef537e04993fc2b13658b6baec12b522f615e08b",
+    "lines": 29
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\Catalogs\\ФизическиеЛица\\Commands\\УстановитьСотрудникаТекущим\\Ext\\CommandModule.bsl",
+    "sha256": "444f2eaaf43592c2544f9a97de6742c72abcbf618bd174262d66ce51d04662ae",
+    "lines": 11
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "a07e356866258b041b640a6bd5377cd929cd728133c22ad35ee6d081318e14b8",
+    "lines": 164
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "ca159729716ac922a0e30122ff9be31f5d908622d6235f621b614574f3433c69",
+    "lines": 22
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\Documents\\ВводВЭксплуатацию\\Ext\\ObjectModule.bsl",
+    "sha256": "83c040583be3c5028bb168604a6032bf3ba4a0406942b0de9b9774b8edb43f26",
+    "lines": 117
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\Documents\\ВыбытиеОборудования\\Ext\\ObjectModule.bsl",
+    "sha256": "f7041e4c03a652719461ce5edfd6b666b057e29f3ebe8482014c8bac0d357d42",
+    "lines": 84
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "dddf3795f489b3d54b365da862cd736c0a3f1e8999784e708896140d09b061fe",
+    "lines": 49
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "f6f057fb46c37829299b1a0c87b4511121c8d159d894b8d0d218ec3aaf8228ba",
+    "lines": 82
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "5a64d2f05c5face56c3c30f6a1071a7749056fd9d209df0b3db0dd3c6e4ba113",
+    "lines": 152
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\InformationRegisters\\СоставыКомплектов\\Ext\\RecordSetModule.bsl",
+    "sha256": "13c717e5ed9342059a4d7c5fa54db053862fc7fbb874cfaf0a29a42c2ff8b9e3",
+    "lines": 35
+  },
+  {
+    "ticket": 13,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-13\\configuration\\Tasks\\ЗадачиИсполнителей\\Forms\\ФормаЗадачи\\Ext\\Form\\Module.bsl",
+    "sha256": "844bb3d9be57eaf6ecce39eb1de9153f4967f5e9367bd7b37d360def04bd7e69",
+    "lines": 9
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "f1945cd6c19e56b3c1c78943ef5ec18116907a4ca1efc40a57d48ab1db7adfc5",
+    "lines": 0
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\Catalogs\\Контрагенты\\Forms\\ФормаЭлемента\\Ext\\Form\\Module.bsl",
+    "sha256": "5f584ef0d066554bceecc6cb2abd293e4aaaf3d849ea81274f1e632f3a9a7928",
+    "lines": 132
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "d31867b21b4c8808a58c851b0feb6eca6f732f445166f15349565f8923db38b1",
+    "lines": 127
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "e6583855e7f63f24ebb0c4163fe549312c14dc66b832abfb5377ccd45c9805d0",
+    "lines": 25
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "fda135d9c3869064abe56db461049b96c0c39db2bc387fced2e41f5f1ce8b9f6",
+    "lines": 42
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\Documents\\ПриходДенег\\Ext\\ObjectModule.bsl",
+    "sha256": "dccf2edbf7303831b1b147b2ef7337c697f35e66d6af76377865b108bd5481cc",
+    "lines": 94
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "ead48659f429250ef099d7e53c014187db81c3dd48595a3f1c8067bef003e270",
+    "lines": 36
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "4d0a66b927dc60f5de2fe2bc886786bb32d24d3d32607cdb05f036a06e7a5bf9",
+    "lines": 84
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\Documents\\Сборка\\Ext\\ObjectModule.bsl",
+    "sha256": "3a2813be49f52dfa4689ffa6dfe217cbd2f2e9c45e255f1d1d4d9c0aa4efd3b1",
+    "lines": 154
+  },
+  {
+    "ticket": 14,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-14\\configuration\\Documents\\Табель\\Ext\\ObjectModule.bsl",
+    "sha256": "039cc32d9d39c53ad9d003c8b7da02009078f5eddd131a6c5823203d8984fb9a",
+    "lines": 24
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "286ddc9e96477e35fcf473e2409daca7793dc59da04e4c4d311c7db83b864950",
+    "lines": 16
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\BusinessProcesses\\БизнесПроцессЗакупкиТовара\\Ext\\ObjectModule.bsl",
+    "sha256": "4da6c601bcfadbcca46791a06c8ad6c2c23340494b6f862b5729964134e3dbdf",
+    "lines": 4
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\BusinessProcesses\\БизнесПроцессЗакупкиТовара\\Forms\\ФормаБизнесПроцесса\\Ext\\Form\\Module.bsl",
+    "sha256": "e46b98f43f5bea4c0d43906cef537e04993fc2b13658b6baec12b522f615e08b",
+    "lines": 29
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\Catalogs\\ФизическиеЛица\\Commands\\УстановитьСотрудникаТекущим\\Ext\\CommandModule.bsl",
+    "sha256": "444f2eaaf43592c2544f9a97de6742c72abcbf618bd174262d66ce51d04662ae",
+    "lines": 11
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "c9ae7fac033ba54a68ae775f8029bc1266c609e37e20ae1d76541c443d3dec0a",
+    "lines": 126
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "cfbb3a92e0f1af2b600c767e5c9108adc09263f103710024f0184e3f23e7345f",
+    "lines": 50
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "2148b15a6bd32bfc632b641809b35a8bd9bb67840ca9d91064c34c234921a064",
+    "lines": 12
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\Documents\\ДополнительныеЗатраты\\Ext\\ObjectModule.bsl",
+    "sha256": "ab7ab0f305fd0c4b40e945815429a5c9b1881d24bb7ca578a4a66f128f659a3d",
+    "lines": 33
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "4f4021fbb8a6ebb52e77c417bf601290abdb66606db5c392305234f5993b428f",
+    "lines": 59
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "2845300f9c8cafdd7e9c7bbd446b966307928fc4ad36f0881889a0b11d1227b9",
+    "lines": 81
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "52c911ec594599f1752d63ea76ad0f62bb0e866dc5b4e297362a0f5ec4d85e36",
+    "lines": 293
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\Reports\\ДиаграммаГанта\\Forms\\ФормаОтчета\\Ext\\Form\\Module.bsl",
+    "sha256": "52830584216dd11bb2c1c236aefff612841e1c7db1d3818193b6acf65c5171ff",
+    "lines": 43
+  },
+  {
+    "ticket": 15,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-15\\configuration\\Tasks\\ЗадачиИсполнителей\\Forms\\ФормаЗадачи\\Ext\\Form\\Module.bsl",
+    "sha256": "844bb3d9be57eaf6ecce39eb1de9153f4967f5e9367bd7b37d360def04bd7e69",
+    "lines": 9
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\Ext\\ManagedApplicationModule.bsl",
+    "sha256": "3740fe69f823e9ea28370a9eac209bcb7ba66815b29a82ec633c21ff518aaecd",
+    "lines": 9
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\Ext\\SessionModule.bsl",
+    "sha256": "f5a0551a8032192defb21f6c28fca135d48709007adc0cdc5482b25af9b6cd7b",
+    "lines": 8
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\CommonModules\\Расчет\\Ext\\Module.bsl",
+    "sha256": "fc37b0a3037c9f1830b93dc7412be3d1adbe03b31f8815ef8716cdded55ce4c8",
+    "lines": 114
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\CommonModules\\УФ\\Ext\\Module.bsl",
+    "sha256": "b2eb132db55d35989ffbfeeb44d82c1f353e5e74253f8c12526c89a02a044cf5",
+    "lines": 4
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Ext\\ObjectModule.bsl",
+    "sha256": "6f017ff469f660f1812f1b8a7401bcb2a159830dab40b8e227d015053b238c4b",
+    "lines": 26
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\DataProcessors\\ЗаполнениеГрафика\\Forms\\Форма\\Ext\\Form\\Module.bsl",
+    "sha256": "176e630dec7274b211c101d2e04fdf5d955febb0825d868a01f66bd3830b3d17",
+    "lines": 12
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\Documents\\НачислениеЗарплаты\\Ext\\ObjectModule.bsl",
+    "sha256": "66bb8bd6c1e320dd7cdc4022faef60fcfc8dabb901ffa08a5f39dbe0a0a8abf4",
+    "lines": 43
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\Documents\\Операция\\Ext\\ObjectModule.bsl",
+    "sha256": "52cfeff8a428ae1deff070c932971e97c3c314d6c0499aaf4e81d2cabc7584c3",
+    "lines": 16
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\Documents\\ПриходДенег\\Ext\\ObjectModule.bsl",
+    "sha256": "e76f2475cf07d6c9a9a9acb32c3e38f98567520af43dadd610f668eb197532bb",
+    "lines": 62
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\Documents\\ПриходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "8bb822a5c9d0f721e3bfec65ed89d60986a57bec5cb16e849d81de2c6a782752",
+    "lines": 38
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\Documents\\РасходнаяНакладная\\Ext\\ObjectModule.bsl",
+    "sha256": "e8cbbae1cbcd260acb57683bbcf53176787d2d8e7311551ba6100ee062054afc",
+    "lines": 258
+  },
+  {
+    "ticket": 16,
+    "path": "D:\\Платформа\\Разбор\\all-tickets\\ticket-16\\configuration\\Reports\\Перерасчеты\\Forms\\ФормаОтчета\\Ext\\Form\\Module.bsl",
+    "sha256": "dda08fee644324def716c4de5c55c9a41dabc1c7838243cd6f8ac3ba461d1eb5",
+    "lines": 40
+  }
+]

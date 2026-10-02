@@ -1,0 +1,27 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<PredefinedData xmlns="http://v8.1c.ru/8.3/xcf/predef" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="CatalogPredefinedItems" version="2.20">
+	<Item id="31d2c965-3326-496f-853a-ec9e2be2f18a">
+		<Name>Пятидневка</Name>
+		<Code>000000001</Code>
+		<Description>Пятидневка</Description>
+		<IsFolder>false</IsFolder>
+	</Item>
+	<Item id="4c2c691d-48f8-4282-b9e6-03bc98b04e86">
+		<Name>Смена1</Name>
+		<Code>000000002</Code>
+		<Description>Смена 1</Description>
+		<IsFolder>false</IsFolder>
+	</Item>
+	<Item id="fb98ab10-40d5-4c1c-badd-bcc68093e198">
+		<Name>Смена2</Name>
+		<Code>000000003</Code>
+		<Description>Смена 2</Description>
+		<IsFolder>false</IsFolder>
+	</Item>
+	<Item id="60ecfc6b-2ae7-49a7-9868-d6acf8806b27">
+		<Name>Смена3</Name>
+		<Code>000000004</Code>
+		<Description>Смена 3</Description>
+		<IsFolder>false</IsFolder>
+	</Item>
+</PredefinedData>

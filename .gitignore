@@ -1,0 +1,37 @@
+# Local 1C databases, data exports and runtime files
+**/base/
+**/1Cv8Log/
+*.1CD
+*.1CL
+*.cfl
+*.cgr
+*.dt
+*.lgp
+*.lgf
+*.log
+*.dat
+*.bak
+*.backup
+*.zip
+*.7z
+*.rar
+
+# Credentials, local settings and generated files
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+credentials*.json
+secrets*.json
+.codex/
+.agents/
+.venv/
+venv/
+__pycache__/
+*.pyc
+node_modules/
+Thumbs.db
+.DS_Store

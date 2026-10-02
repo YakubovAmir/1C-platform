@@ -1,0 +1,116 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:app="http://v8.1c.ru/8.2/managed-application/core" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:dcscor="http://v8.1c.ru/8.1/data-composition-system/core" xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" xmlns:ent="http://v8.1c.ru/8.1/data/enterprise" xmlns:lf="http://v8.1c.ru/8.2/managed-application/logform" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:sys="http://v8.1c.ru/8.1/data/ui/fonts/system" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:web="http://v8.1c.ru/8.1/data/ui/colors/web" xmlns:win="http://v8.1c.ru/8.1/data/ui/colors/windows" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.20">
+	<AutoTime>CurrentOrLast</AutoTime>
+	<UsePostingMode>Auto</UsePostingMode>
+	<RepostOnWrite>true</RepostOnWrite>
+	<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"/>
+	<ChildItems>
+		<InputField name="Номер" id="1">
+			<DataPath>Объект.Number</DataPath>
+			<EditMode>EnterOnInput</EditMode>
+			<ContextMenu name="НомерКонтекстноеМеню" id="2"/>
+			<ExtendedTooltip name="НомерРасширеннаяПодсказка" id="3"/>
+		</InputField>
+		<InputField name="Дата" id="4">
+			<DataPath>Объект.Date</DataPath>
+			<EditMode>EnterOnInput</EditMode>
+			<ContextMenu name="ДатаКонтекстноеМеню" id="5"/>
+			<ExtendedTooltip name="ДатаРасширеннаяПодсказка" id="6"/>
+		</InputField>
+		<InputField name="Комплект" id="7">
+			<DataPath>Объект.Комплект</DataPath>
+			<EditMode>EnterOnInput</EditMode>
+			<ContextMenu name="КомплектКонтекстноеМеню" id="8"/>
+			<ExtendedTooltip name="КомплектРасширеннаяПодсказка" id="9"/>
+		</InputField>
+		<InputField name="СкладСписания" id="10">
+			<DataPath>Объект.СкладСписания</DataPath>
+			<EditMode>EnterOnInput</EditMode>
+			<ContextMenu name="СкладСписанияКонтекстноеМеню" id="11"/>
+			<ExtendedTooltip name="СкладСписанияРасширеннаяПодсказка" id="12"/>
+		</InputField>
+		<InputField name="СкладОприходования" id="13">
+			<DataPath>Объект.СкладОприходования</DataPath>
+			<EditMode>EnterOnInput</EditMode>
+			<ContextMenu name="СкладОприходованияКонтекстноеМеню" id="14"/>
+			<ExtendedTooltip name="СкладОприходованияРасширеннаяПодсказка" id="15"/>
+		</InputField>
+		<Table name="СписокДеталей" id="16">
+			<Representation>List</Representation>
+			<AutoInsertNewRow>true</AutoInsertNewRow>
+			<EnableStartDrag>true</EnableStartDrag>
+			<EnableDrag>true</EnableDrag>
+			<FileDragMode>AsFile</FileDragMode>
+			<DataPath>Объект.СписокДеталей</DataPath>
+			<RowFilter xsi:nil="true"/>
+			<ContextMenu name="СписокДеталейКонтекстноеМеню" id="17"/>
+			<AutoCommandBar name="СписокДеталейКоманднаяПанель" id="18"/>
+			<ExtendedTooltip name="СписокДеталейРасширеннаяПодсказка" id="19"/>
+			<SearchStringAddition name="СписокДеталейСтрокаПоиска" id="20">
+				<AdditionSource>
+					<Item>СписокДеталей</Item>
+					<Type>SearchStringRepresentation</Type>
+				</AdditionSource>
+				<ContextMenu name="СписокДеталейСтрокаПоискаКонтекстноеМеню" id="21"/>
+				<ExtendedTooltip name="СписокДеталейСтрокаПоискаРасширеннаяПодсказка" id="22"/>
+			</SearchStringAddition>
+			<ViewStatusAddition name="СписокДеталейСостояниеПросмотра" id="23">
+				<AdditionSource>
+					<Item>СписокДеталей</Item>
+					<Type>ViewStatusRepresentation</Type>
+				</AdditionSource>
+				<ContextMenu name="СписокДеталейСостояниеПросмотраКонтекстноеМеню" id="24"/>
+				<ExtendedTooltip name="СписокДеталейСостояниеПросмотраРасширеннаяПодсказка" id="25"/>
+			</ViewStatusAddition>
+			<SearchControlAddition name="СписокДеталейУправлениеПоиском" id="26">
+				<AdditionSource>
+					<Item>СписокДеталей</Item>
+					<Type>SearchControl</Type>
+				</AdditionSource>
+				<ContextMenu name="СписокДеталейУправлениеПоискомКонтекстноеМеню" id="27"/>
+				<ExtendedTooltip name="СписокДеталейУправлениеПоискомРасширеннаяПодсказка" id="28"/>
+			</SearchControlAddition>
+			<ChildItems>
+				<LabelField name="СписокДеталейНомерСтроки" id="29">
+					<DataPath>Объект.СписокДеталей.LineNumber</DataPath>
+					<EditMode>EnterOnInput</EditMode>
+					<ContextMenu name="СписокДеталейНомерСтрокиКонтекстноеМеню" id="30"/>
+					<ExtendedTooltip name="СписокДеталейНомерСтрокиРасширеннаяПодсказка" id="31"/>
+				</LabelField>
+				<InputField name="СписокДеталейДеталь" id="32">
+					<DataPath>Объект.СписокДеталей.Деталь</DataPath>
+					<EditMode>EnterOnInput</EditMode>
+					<ContextMenu name="СписокДеталейДетальКонтекстноеМеню" id="33"/>
+					<ExtendedTooltip name="СписокДеталейДетальРасширеннаяПодсказка" id="34"/>
+				</InputField>
+				<InputField name="СписокДеталейКоличество" id="35">
+					<DataPath>Объект.СписокДеталей.Количество</DataPath>
+					<EditMode>EnterOnInput</EditMode>
+					<ContextMenu name="СписокДеталейКоличествоКонтекстноеМеню" id="36"/>
+					<ExtendedTooltip name="СписокДеталейКоличествоРасширеннаяПодсказка" id="37"/>
+				</InputField>
+			</ChildItems>
+		</Table>
+	</ChildItems>
+	<Attributes>
+		<Attribute name="Объект" id="1">
+			<Type>
+				<v8:Type>cfg:DocumentObject.Сборка</v8:Type>
+			</Type>
+			<MainAttribute>true</MainAttribute>
+			<SavedData>true</SavedData>
+			<UseAlways>
+				<Field>Объект.RegisterRecords</Field>
+			</UseAlways>
+		</Attribute>
+	</Attributes>
+	<CommandInterface>
+		<NavigationPanel>
+			<Item>
+				<Command>AccountingRegister.Управленческий.StandardCommand.OpenByRecorder</Command>
+				<Type>Auto</Type>
+				<DefaultVisible>false</DefaultVisible>
+			</Item>
+		</NavigationPanel>
+	</CommandInterface>
+</Form>

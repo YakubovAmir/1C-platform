@@ -1,0 +1,110 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<Form xmlns="http://v8.1c.ru/8.3/xcf/logform" xmlns:app="http://v8.1c.ru/8.2/managed-application/core" xmlns:cfg="http://v8.1c.ru/8.1/data/enterprise/current-config" xmlns:dcscor="http://v8.1c.ru/8.1/data-composition-system/core" xmlns:dcsset="http://v8.1c.ru/8.1/data-composition-system/settings" xmlns:ent="http://v8.1c.ru/8.1/data/enterprise" xmlns:lf="http://v8.1c.ru/8.2/managed-application/logform" xmlns:style="http://v8.1c.ru/8.1/data/ui/style" xmlns:sys="http://v8.1c.ru/8.1/data/ui/fonts/system" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:v8ui="http://v8.1c.ru/8.1/data/ui" xmlns:web="http://v8.1c.ru/8.1/data/ui/colors/web" xmlns:win="http://v8.1c.ru/8.1/data/ui/colors/windows" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.20">
+	<AutoTime>CurrentOrLast</AutoTime>
+	<UsePostingMode>Auto</UsePostingMode>
+	<RepostOnWrite>true</RepostOnWrite>
+	<AutoCommandBar name="ФормаКоманднаяПанель" id="-1"/>
+	<ChildItems>
+		<InputField name="Номер" id="1">
+			<DataPath>Объект.Number</DataPath>
+			<EditMode>EnterOnInput</EditMode>
+			<ContextMenu name="НомерКонтекстноеМеню" id="2"/>
+			<ExtendedTooltip name="НомерРасширеннаяПодсказка" id="3"/>
+		</InputField>
+		<InputField name="Дата" id="4">
+			<DataPath>Объект.Date</DataPath>
+			<EditMode>EnterOnInput</EditMode>
+			<ContextMenu name="ДатаКонтекстноеМеню" id="5"/>
+			<ExtendedTooltip name="ДатаРасширеннаяПодсказка" id="6"/>
+		</InputField>
+		<Table name="ОсновныеНачисления" id="7">
+			<Representation>List</Representation>
+			<AutoInsertNewRow>true</AutoInsertNewRow>
+			<EnableStartDrag>true</EnableStartDrag>
+			<EnableDrag>true</EnableDrag>
+			<FileDragMode>AsFile</FileDragMode>
+			<DataPath>Объект.ОсновныеНачисления</DataPath>
+			<RowFilter xsi:nil="true"/>
+			<ContextMenu name="ОсновныеНачисленияКонтекстноеМеню" id="8"/>
+			<AutoCommandBar name="ОсновныеНачисленияКоманднаяПанель" id="9"/>
+			<ExtendedTooltip name="ОсновныеНачисленияРасширеннаяПодсказка" id="10"/>
+			<SearchStringAddition name="ОсновныеНачисленияСтрокаПоиска" id="11">
+				<AdditionSource>
+					<Item>ОсновныеНачисления</Item>
+					<Type>SearchStringRepresentation</Type>
+				</AdditionSource>
+				<ContextMenu name="ОсновныеНачисленияСтрокаПоискаКонтекстноеМеню" id="12"/>
+				<ExtendedTooltip name="ОсновныеНачисленияСтрокаПоискаРасширеннаяПодсказка" id="13"/>
+			</SearchStringAddition>
+			<ViewStatusAddition name="ОсновныеНачисленияСостояниеПросмотра" id="14">
+				<AdditionSource>
+					<Item>ОсновныеНачисления</Item>
+					<Type>ViewStatusRepresentation</Type>
+				</AdditionSource>
+				<ContextMenu name="ОсновныеНачисленияСостояниеПросмотраКонтекстноеМеню" id="15"/>
+				<ExtendedTooltip name="ОсновныеНачисленияСостояниеПросмотраРасширеннаяПодсказка" id="16"/>
+			</ViewStatusAddition>
+			<SearchControlAddition name="ОсновныеНачисленияУправлениеПоиском" id="17">
+				<AdditionSource>
+					<Item>ОсновныеНачисления</Item>
+					<Type>SearchControl</Type>
+				</AdditionSource>
+				<ContextMenu name="ОсновныеНачисленияУправлениеПоискомКонтекстноеМеню" id="18"/>
+				<ExtendedTooltip name="ОсновныеНачисленияУправлениеПоискомРасширеннаяПодсказка" id="19"/>
+			</SearchControlAddition>
+			<ChildItems>
+				<LabelField name="ОсновныеНачисленияНомерСтроки" id="20">
+					<DataPath>Объект.ОсновныеНачисления.LineNumber</DataPath>
+					<EditMode>EnterOnInput</EditMode>
+					<ContextMenu name="ОсновныеНачисленияНомерСтрокиКонтекстноеМеню" id="21"/>
+					<ExtendedTooltip name="ОсновныеНачисленияНомерСтрокиРасширеннаяПодсказка" id="22"/>
+				</LabelField>
+				<InputField name="ОсновныеНачисленияСотрудник" id="23">
+					<DataPath>Объект.ОсновныеНачисления.Сотрудник</DataPath>
+					<EditMode>EnterOnInput</EditMode>
+					<ContextMenu name="ОсновныеНачисленияСотрудникКонтекстноеМеню" id="24"/>
+					<ExtendedTooltip name="ОсновныеНачисленияСотрудникРасширеннаяПодсказка" id="25"/>
+				</InputField>
+				<InputField name="ОсновныеНачисленияПодразделение" id="26">
+					<DataPath>Объект.ОсновныеНачисления.Подразделение</DataPath>
+					<EditMode>EnterOnInput</EditMode>
+					<ContextMenu name="ОсновныеНачисленияПодразделениеКонтекстноеМеню" id="27"/>
+					<ExtendedTooltip name="ОсновныеНачисленияПодразделениеРасширеннаяПодсказка" id="28"/>
+				</InputField>
+				<InputField name="ОсновныеНачисленияВидРасчета" id="29">
+					<DataPath>Объект.ОсновныеНачисления.ВидРасчета</DataPath>
+					<EditMode>EnterOnInput</EditMode>
+					<ContextMenu name="ОсновныеНачисленияВидРасчетаКонтекстноеМеню" id="30"/>
+					<ExtendedTooltip name="ОсновныеНачисленияВидРасчетаРасширеннаяПодсказка" id="31"/>
+				</InputField>
+				<InputField name="ОсновныеНачисленияРазмер" id="32">
+					<DataPath>Объект.ОсновныеНачисления.Размер</DataPath>
+					<EditMode>EnterOnInput</EditMode>
+					<ContextMenu name="ОсновныеНачисленияРазмерКонтекстноеМеню" id="33"/>
+					<ExtendedTooltip name="ОсновныеНачисленияРазмерРасширеннаяПодсказка" id="34"/>
+				</InputField>
+			</ChildItems>
+		</Table>
+	</ChildItems>
+	<Attributes>
+		<Attribute name="Объект" id="1">
+			<Type>
+				<v8:Type>cfg:DocumentObject.НачислениеЗарплаты</v8:Type>
+			</Type>
+			<MainAttribute>true</MainAttribute>
+			<SavedData>true</SavedData>
+			<UseAlways>
+				<Field>Объект.RegisterRecords</Field>
+			</UseAlways>
+		</Attribute>
+	</Attributes>
+	<CommandInterface>
+		<NavigationPanel>
+			<Item>
+				<Command>CalculationRegister.ОсновныеНачисления.StandardCommand.OpenByRecorder</Command>
+				<Type>Auto</Type>
+				<DefaultVisible>false</DefaultVisible>
+			</Item>
+		</NavigationPanel>
+	</CommandInterface>
+</Form>
