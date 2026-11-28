@@ -1,0 +1,21 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<PredefinedData xmlns="http://v8.1c.ru/8.3/xcf/predef" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="CatalogPredefinedItems" version="2.20">
+	<Item id="9ab99947-aade-4ecf-9f89-c3637e7dd762">
+		<Name>АдресПоПрописке</Name>
+		<Code>000000002</Code>
+		<Description>Адрес по прописке</Description>
+		<IsFolder>false</IsFolder>
+	</Item>
+	<Item id="bf301b27-d880-4e28-9475-cbbb6dd2f55d">
+		<Name>АдресПроживания</Name>
+		<Code>000000001</Code>
+		<Description>Адрес проживания</Description>
+		<IsFolder>false</IsFolder>
+	</Item>
+	<Item id="1cd5ca7e-eed7-4837-b1a5-dabdea0eae70">
+		<Name>ТелефонМобильный</Name>
+		<Code>000000003</Code>
+		<Description>Телефон мобильный</Description>
+		<IsFolder>false</IsFolder>
+	</Item>
+</PredefinedData>
