@@ -84,7 +84,7 @@ function New-AuthKey($Headers) {
     } | ConvertTo-Json -Depth 6
     $r = Invoke-Api POST 'tailnet/-/keys' -Headers $Headers -Body $body -ContentType 'application/json'
     if ($r.key -notlike 'tskey-auth-*') { throw 'Tailscale не вернул ключ.' }
-    $r.key
+    $r
 }
 
 # --- Разовые действия с OAuth client ---
@@ -117,6 +117,7 @@ if ($SaveOAuth) {
 
 # --- Текст, который скачает тестовый ПК ---
 $haveOAuth = Test-Path -LiteralPath $OAuthFile
+$keyId = $null
 if ($Off) {
     $text = "Write-Host 'Ссылка выключена. Попроси у владельца новую.' -ForegroundColor Yellow`n"
     $msg  = 'Turn the access link off'
@@ -130,7 +131,8 @@ if ($Off) {
         $h = Get-ApiHeaders
         try { $n = Revoke-OldKeys $h; if ($n) { Write-Host "Отозвано старых неиспользованных ключей: $n" } }
         catch { Write-Host "Старые ключи не отозваны: $($_.Exception.Message)" -ForegroundColor Yellow }
-        $key = New-AuthKey $h
+        $created = New-AuthKey $h
+        $key = $created.key; $keyId = $created.id; $created = $null
         Write-Host "Создан одноразовый ключ Tailscale на 1 день с тегом $Tag."
     }
     $src  = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'setup.ps1'))
@@ -190,6 +192,18 @@ while ((Get-Date) -lt $deadline) {
     } catch { }
     Start-Sleep -Seconds 10
 }
+# GitHub ищет ключи в публичных репозиториях и может сообщить о нашем Tailscale, а тот его отзовёт.
+if ($keyId) {
+    try {
+        $d = Invoke-Api GET "tailnet/-/keys/$keyId" -Headers (Get-ApiHeaders)
+        if ($d.invalid) {
+            Write-Host 'Ключ уже недействителен: похоже, GitHub нашёл его в публичном репозитории и Tailscale его отозвал. Скажи Claude.' -ForegroundColor Red
+            return
+        }
+        Write-Host 'Ключ проверен: действует.'
+    } catch { Write-Host "Не удалось проверить ключ: $($_.Exception.Message)" -ForegroundColor Yellow }
+}
+
 if (-not $ready) {
     Write-Host 'За 5 минут ссылка не обновилась. Проверь на GitHub: YakubovAmir/t → Settings → Pages.' -ForegroundColor Yellow
 } elseif ($Off) {

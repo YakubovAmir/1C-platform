@@ -53,7 +53,8 @@ PowerShell:
 
 1. Tailscale на своём компьютере подключён.
 2. Панель Tailscale → Access controls: в `tagOwners` есть `"tag:testpc": ["autogroup:admin"]`,
-   а в правиле доступа `"src": ["autogroup:member"]` вместо `"*"` (тестовый ПК никуда не может подключиться сам).
+   а в правиле доступа `"src": ["autogroup:member", "autogroup:shared"]` вместо `"*"`: тестовый ПК никуда
+   не может подключиться сам, а тем, с кем расшарены устройства (win-db), доступ остаётся.
 3. Панель Tailscale → Settings → Trust credentials → Credential → OAuth: область `Auth Keys` с правом Write,
    тег `tag:testpc` → Generate credential.
 4. `.\publish.ps1 -SaveOAuth` и вставить Client ID и секрет. Они хранятся зашифрованными
