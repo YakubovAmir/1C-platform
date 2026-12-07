@@ -172,6 +172,11 @@ try {
     Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
 
+if (-not $Off) {
+    # Новый ключ = новая установка: у нового тестового ПК другой ключ SSH-сервера, старый забываем.
+    Remove-Item -LiteralPath (Join-Path $HOME '.ssh\known_hosts_testpc') -Force -ErrorAction SilentlyContinue
+}
+
 if ($Off -and $haveOAuth) {
     try { $n = Revoke-OldKeys (Get-ApiHeaders); Write-Host "Отозвано неиспользованных ключей: $n" }
     catch { Write-Host "Ключи не отозваны: $($_.Exception.Message)" -ForegroundColor Yellow }
