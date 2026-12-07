@@ -1,7 +1,7 @@
 ﻿# ClaudeAccess: временный удалённый доступ Claude к этому компьютеру с Windows.
 #
 # Что делает:
-#   - включает OpenSSH Server (встроен в Windows): вход только по ключу и только из сети Tailscale;
+#   - ставит OpenSSH Server (официальный установщик Microsoft, около минуты): вход только по ключу;
 #   - создаёт локального администратора "claude" со случайным паролем, которого никто не знает;
 #   - вариант А: ставит Tailscale и подключает этот ПК к сети владельца под именем "testpc";
 #   - вариант Б: без Tailscale, ПК сам держит обратный SSH-туннель к серверу-посреднику владельца.
@@ -44,6 +44,23 @@ function Install-ClaudeAccess {
     $PsExe      = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $TsExe      = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
 
+    # OpenSSH: официальный установщик Microsoft с GitHub (PowerShell/Win32-OpenSSH). Версия и контрольные
+    # суммы закреплены: скачанный файл, который не совпал с ними, не запускается.
+    # Компонент Windows (через Windows Update) остался запасным путём: он бывает очень медленным.
+    $SshRel  = 'https://github.com/PowerShell/Win32-OpenSSH/releases/download/10.4.0.0p1-Preview/'
+    $SshArch = switch ($env:PROCESSOR_ARCHITECTURE) { 'ARM64' { 'ARM64' } 'x86' { 'Win32' } default { 'Win64' } }
+    $SshMsi  = @{
+        Win64 = 'OpenSSH-Win64-v10.4.0.0.msi', '788D8643464A01EB63640A2FD746F9ED23D106B5A901A35F88DC8CD40E446AC9'
+        ARM64 = 'OpenSSH-ARM64-v10.4.0.0.msi', '75FA139D8975EEDB706D9180F454E2148AF09D417692825F383FE00610B00E21'
+        Win32 = 'OpenSSH-Win32-v10.4.0.0.msi', 'CC16BB7BE31CE517887864DFECFE12FED8355959E28F9C2075C39F6311B53A51'
+    }[$SshArch]
+    $SshZip  = @{
+        Win64 = 'OpenSSH-Win64.zip', 'B67FF8BECD203502190EC42AC7787C24C2CD3325ED7700485FE7A1C83D2A7957'
+        ARM64 = 'OpenSSH-ARM64.zip', 'D2B1928225479FEC9E0C938F527FDB5ED676446CCA1BBCC5AF84ACA1F272842E'
+        Win32 = 'OpenSSH-Win32.zip', '4F7218EC8F1DF9217ED17FBFAF16057D7D40559A04EEAE710CE234FEABBD618B'
+    }[$SshArch]
+    $SshCap  = 'OpenSSH.Server~~~~0.0.1.0'
+
     # Уборка. Кладётся на ПК при установке и запускается Планировщиком через 5 часов
     # или сразу, если установка не удалась.
     $RemoveScript = @'
@@ -74,8 +91,51 @@ function Find-Uninstall([string]$Pattern) {
 }
 function Remove-Msi([string]$Code) {
     if (-not $Code) { return }
-    $p = Start-Process -FilePath msiexec.exe -ArgumentList "/x $Code /quiet /norestart" -Wait -PassThru
+    $p = Start-Process -FilePath msiexec.exe -ArgumentList "/x $Code /quiet /norestart" -PassThru
+    $null = $p.Handle
+    if (-not $p.WaitForExit(600000)) { throw 'не уложился в 10 минут' }
     if ($p.ExitCode -notin 0, 1605, 3010) { throw "msiexec вернул код $($p.ExitCode)" }
+}
+# dism с ограничением по времени: компонент Windows иногда висит часами. -1 = не успел.
+function Invoke-Dism([string]$Arguments, [int]$Seconds, [string]$OutFile) {
+    $a = @{ FilePath = 'dism.exe'; ArgumentList = "/Online /English $Arguments"; PassThru = $true; NoNewWindow = $true }
+    if ($OutFile) { $a.RedirectStandardOutput = $OutFile }
+    $p = Start-Process @a
+    $null = $p.Handle
+    if (-not $p.WaitForExit($Seconds * 1000)) { try { $p.Kill() } catch { }; return -1 }
+    return $p.ExitCode
+}
+# Компонент Windows (OpenSSH от прошлых версий скрипта). Если Windows занята и не отдаёт его,
+# его удалит одноразовое задание при следующем включении ПК.
+function Remove-Cap([string]$Cap, [string]$What) {
+    $out = Join-Path $env:windir 'Temp\ClaudeAccess-dism.txt'
+    $rc = Invoke-Dism "/Get-CapabilityInfo /CapabilityName:$Cap" 120 $out
+    $state = ''
+    if ($rc -eq 0) {
+        $m = Select-String -Path $out -Pattern '^\s*State\s*:\s*(.+)$' -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($m) { $state = $m.Matches[0].Groups[1].Value.Trim() }
+    }
+    Remove-Item $out -Force -ErrorAction SilentlyContinue
+    if ($state -eq 'Not Present') { Write-Log "ok      ${What}: не стоит, удалять нечего"; return }
+    if ($rc -ne -1) {
+        $rc = Invoke-Dism "/Quiet /NoRestart /Remove-Capability /CapabilityName:$Cap" 600
+        if ($rc -in 0, 3010) { Write-Log "ok      $What"; return }
+    }
+    try {
+        $t = 'ClaudeAccess-SshCleanup-' + (($Cap -split '[.~]')[1])
+        $boot = @"
+`$ProgressPreference = 'SilentlyContinue'
+`$p = Start-Process -FilePath dism.exe -ArgumentList '/Online /Quiet /NoRestart /Remove-Capability /CapabilityName:$Cap' -Wait -PassThru -WindowStyle Hidden
+Add-Content -Path '$LogPath' -Encoding UTF8 -Value "`$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  после перезагрузки: $What, код `$(`$p.ExitCode)"
+Unregister-ScheduledTask -TaskName '$t' -Confirm:`$false
+"@
+        $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($boot))
+        $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $enc"
+        $who = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+        Register-ScheduledTask -TaskName $t -Action $act -Trigger (New-ScheduledTaskTrigger -AtStartup) `
+            -Principal $who -Description 'ClaudeAccess: удалит OpenSSH после перезагрузки' -Force -ErrorAction Stop | Out-Null
+        Write-Log "позже   ${What}: Windows занята (код $rc), удалится сам при следующем включении ПК"
+    } catch { Write-Log "ОШИБКА  ${What}: $($_.Exception.Message)" }
 }
 
 Write-Log '=== ClaudeAccess: уборка началась ==='
@@ -102,9 +162,7 @@ if ($S.tunnelTask) {
             ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
     }
 }
-if ($S.sshClientCap) {
-    Invoke-Step 'OpenSSH Client: удаление компонента Windows' { Remove-WindowsCapability -Online -Name $S.sshClientCap | Out-Null }
-}
+if ($S.sshClientCap) { Remove-Cap $S.sshClientCap 'OpenSSH Client: удаление компонента Windows' }
 
 # 2б. Tailscale: выйти из сети и удалить программу со всеми её папками
 if ($S.tsInstalled) {
@@ -167,7 +225,6 @@ if ($S.sshPre) {
         if ($S.sshWasRunning) { Start-Service -Name sshd }
     }
 } else {
-    if ($S.sshCap) { Invoke-Step 'OpenSSH: удаление компонента Windows' { Remove-WindowsCapability -Online -Name $S.sshCap | Out-Null } }
     if ($S.sshMsiTried) {
         Invoke-Step 'OpenSSH: удаление программы' {
             $code = [string]$S.sshMsiCode
@@ -175,8 +232,16 @@ if ($S.sshPre) {
             Remove-Msi $code
         }
     }
+    if ($S.sshCap) { Remove-Cap $S.sshCap 'OpenSSH: удаление компонента Windows' }
     Invoke-Step 'OpenSSH: его правила брандмауэра' {
-        foreach ($r in @($S.sshFwNew)) { if ($r) { Remove-NetFirewallRule -Name $r -ErrorAction SilentlyContinue } }
+        $rules = @($S.sshFwNew)
+        if ($S.PSObject.Properties.Name -contains 'sshFwPre') {
+            # Правила, которых не было до установки (даже если установка оборвалась на середине)
+            $rules += @(Get-NetFirewallRule -ErrorAction SilentlyContinue |
+                Where-Object { ($_.Name -like '*ssh*' -or $_.DisplayName -like '*ssh*') -and $_.Name -ne $S.fwRule -and @($S.sshFwPre) -notcontains $_.Name } |
+                ForEach-Object { $_.Name })
+        }
+        foreach ($r in $rules) { if ($r) { Remove-NetFirewallRule -Name $r -ErrorAction SilentlyContinue } }
     }
     if (-not $S.sshDataPre) {
         Invoke-Step 'OpenSSH: папка настроек и ключей' {
@@ -259,37 +324,56 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
             Where-Object { $_.DisplayName -like $Pattern -and $_.PSChildName -match '^\{[0-9A-Fa-f-]+\}$' } |
             Select-Object -First 1
     }
-    function Install-Msi([string]$Path, [string]$Name) {
-        $p = Start-Process -FilePath msiexec.exe -ArgumentList "/i `"$Path`" /quiet /norestart" -Wait -PassThru
+    function Install-Msi([string]$Path, [string]$Name, [int]$Minutes = 10) {
+        $p = Start-Process -FilePath msiexec.exe -ArgumentList "/i `"$Path`" /quiet /norestart" -PassThru
+        $null = $p.Handle
+        if (-not $p.WaitForExit($Minutes * 60000)) { Stop-WithError "Установщик $Name не уложился в $Minutes минут." }
         Remove-Item $Path -Force -ErrorAction SilentlyContinue
         if ($p.ExitCode -notin 0, 3010) { Stop-WithError "Установщик $Name завершился с кодом $($p.ExitCode)." }
+    }
+    # Скачивает файл OpenSSH с GitHub и сверяет контрольную сумму: несовпавший файл удаляется и не запускается
+    function Get-SshFile([string[]]$File) {
+        $out = Join-Path $Dir $File[0]
+        Invoke-WebRequest -Uri ($SshRel + $File[0]) -OutFile $out -UseBasicParsing -TimeoutSec 300
+        if ((Get-FileHash -Path $out -Algorithm SHA256).Hash -ne $File[1]) {
+            Remove-Item $out -Force -ErrorAction SilentlyContinue
+            throw "файл $($File[0]) не совпал с контрольной суммой"
+        }
+        return $out
+    }
+    # dism с ограничением по времени. -1 = не успел.
+    function Invoke-Dism([string]$Arguments, [int]$Seconds) {
+        $p = Start-Process -FilePath dism.exe -ArgumentList "/Online /English $Arguments" -PassThru -NoNewWindow
+        $null = $p.Handle
+        if (-not $p.WaitForExit($Seconds * 1000)) { try { $p.Kill() } catch { }; return -1 }
+        return $p.ExitCode
     }
     function Get-SshFirewallRules {
         Get-NetFirewallRule | Where-Object { ($_.Name -like '*ssh*' -or $_.DisplayName -like '*ssh*') -and $_.Name -ne $FwRule } |
             ForEach-Object { $_.Name }
     }
     function Install-OpenSsh {
+        # 1. Официальный установщик Microsoft с GitHub: 7 МБ, обычно меньше минуты
+        $msi = $null
         try {
-            Write-Info 'Ставлю встроенный компонент Windows, это может занять несколько минут...'
-            $cap = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
-            if ($cap) {
-                $S.sshCap = $cap.Name; Save-State
-                Add-WindowsCapability -Online -Name $cap.Name | Out-Null
-                if (Get-Service -Name sshd -ErrorAction SilentlyContinue) { return }
-            }
-        } catch { Write-Info "Через Windows Update не вышло: $($_.Exception.Message)" 'Yellow' }
-
-        Write-Info 'Пробую установщик OpenSSH от Microsoft с GitHub...'
-        $arch  = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'ARM64' } else { 'Win64' }
-        $rel   = Invoke-RestMethod -Uri 'https://api.github.com/repos/PowerShell/Win32-OpenSSH/releases/latest' -UseBasicParsing
-        $asset = $rel.assets | Where-Object { $_.name -like "OpenSSH-$arch-*.msi" } | Select-Object -First 1
-        if (-not $asset) { Stop-WithError 'Не нашёл установщик OpenSSH на GitHub.' }
-        $msi = Join-Path $Dir $asset.name
-        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msi -UseBasicParsing
-        $S.sshMsiTried = $true; Save-State
-        Install-Msi $msi 'OpenSSH'
-        $u = Find-Uninstall 'OpenSSH*'
-        if ($u) { $S.sshMsiCode = [string]$u.PSChildName; Save-State }
+            Write-Info 'Скачиваю OpenSSH от Microsoft (7 МБ)...'
+            $msi = Get-SshFile $SshMsi
+        } catch { Write-Info "С GitHub скачать не вышло: $($_.Exception.Message)" 'Yellow' }
+        if ($msi) {
+            Write-Info 'Устанавливаю (обычно меньше минуты)...'
+            $S.sshMsiTried = $true; Save-State
+            Install-Msi $msi 'OpenSSH' 10
+            $u = Find-Uninstall 'OpenSSH*'
+            if ($u) { $S.sshMsiCode = [string]$u.PSChildName; Save-State }
+            if (-not (Get-Service -Name sshd -ErrorAction SilentlyContinue)) { Stop-WithError 'OpenSSH поставился, но службы sshd нет.' }
+            return
+        }
+        # 2. Запасной путь: компонент Windows через Windows Update, не дольше 10 минут
+        Write-Info 'Ставлю OpenSSH через Windows Update (не дольше 10 минут)...'
+        $S.sshCap = $SshCap; Save-State
+        $rc = Invoke-Dism "/Quiet /NoRestart /Add-Capability /CapabilityName:$SshCap" 600
+        if ($rc -eq -1) { Stop-WithError 'Windows Update не поставил OpenSSH за 10 минут.' }
+        if ($rc -notin 0, 3010) { Stop-WithError "Windows Update не поставил OpenSSH (код $rc)." }
         if (-not (Get-Service -Name sshd -ErrorAction SilentlyContinue)) { Stop-WithError 'OpenSSH поставился, но службы sshd нет.' }
     }
 
@@ -336,8 +420,13 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
                 Write-Info "Доступ уже настроен. Продлил: всё удалится $($deadline.ToString('dd.MM.yyyy HH:mm'))." 'Green'
                 return
             }
-            Write-Info 'Нашёл незаконченную прошлую установку, сначала убираю её.' 'Yellow'
+            Write-Info 'Нашёл незаконченную прошлую установку, сначала убираю её (обычно меньше минуты).' 'Yellow'
+            # Уборка всегда новой версии: в старой не было ограничений по времени
+            Set-Content -Path $RemovePath -Value $RemoveScript -Encoding UTF8
             & $PsExe -NoProfile -ExecutionPolicy Bypass -File $RemovePath
+        }
+        if (Get-ScheduledTask -TaskName 'ClaudeAccess-SshCleanup-*' -ErrorAction SilentlyContinue) {
+            Stop-WithError 'Windows ещё не убрала OpenSSH от прошлой попытки. Перезагрузи ПК и запусти эту строку снова.'
         }
 
         # Чужое не трогаем
@@ -384,10 +473,10 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
         } else {
             $S.sshDataPre = Test-Path (Join-Path $env:ProgramData 'ssh')
             $S.regKeyPre  = Test-Path 'HKLM:\SOFTWARE\OpenSSH'
-            $fwBefore = @(Get-SshFirewallRules)
+            $S.sshFwPre   = @(Get-SshFirewallRules)
             Save-State
             Install-OpenSsh
-            $S.sshFwNew = @(Get-SshFirewallRules | Where-Object { $fwBefore -notcontains $_ })
+            $S.sshFwNew = @(Get-SshFirewallRules | Where-Object { $S.sshFwPre -notcontains $_ })
             Save-State
         }
         if (-not ($S.sshPre -and $S.sshWasRunning)) {
@@ -443,13 +532,14 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
             $sshExe = @((Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'), (Join-Path $env:ProgramFiles 'OpenSSH\ssh.exe')) |
                 Where-Object { Test-Path $_ } | Select-Object -First 1
             if (-not $sshExe) {
-                Write-Info 'Ставлю клиент SSH (встроенный компонент Windows)...'
-                $cap = Get-WindowsCapability -Online -Name 'OpenSSH.Client*' | Select-Object -First 1
-                if (-not $cap) { Stop-WithError 'Не нашёл клиент SSH для этой Windows.' }
-                if ($cap.State -ne 'Installed') { $S.sshClientCap = $cap.Name; Save-State }
-                Add-WindowsCapability -Online -Name $cap.Name | Out-Null
-                $sshExe = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
-                if (-not (Test-Path $sshExe)) { Stop-WithError 'Клиент SSH не поставился.' }
+                # Клиента SSH нет: берём его из архива Microsoft в папку ClaudeAccess, ничего не устанавливая
+                # (уходит вместе с папкой при уборке)
+                Write-Info 'Клиента SSH нет: скачиваю его от Microsoft (6 МБ)...'
+                try { $zip = Get-SshFile $SshZip } catch { Stop-WithError "Не смог скачать клиент SSH: $($_.Exception.Message)" }
+                Expand-Archive -Path $zip -DestinationPath (Join-Path $Dir 'ssh-client') -Force
+                Remove-Item $zip -Force -ErrorAction SilentlyContinue
+                $sshExe = Get-ChildItem (Join-Path $Dir 'ssh-client') -Recurse -Filter 'ssh.exe' | Select-Object -First 1 -ExpandProperty FullName
+                if (-not $sshExe) { Stop-WithError 'В архиве Microsoft не нашёлся ssh.exe.' }
             }
             $keyFile = Join-Path $Dir 'tunnel_key'
             $runFile = Join-Path $Dir 'tunnel.ps1'
@@ -534,7 +624,7 @@ while ($true) {
         $msi = Join-Path $Dir "tailscale-setup-$arch.msi"
         $S.tsInstalled = $true; Save-State
         Write-Info 'Скачиваю установщик...'
-        try { Invoke-WebRequest -Uri "https://pkgs.tailscale.com/stable/tailscale-setup-latest-$arch.msi" -OutFile $msi -UseBasicParsing }
+        try { Invoke-WebRequest -Uri "https://pkgs.tailscale.com/stable/tailscale-setup-latest-$arch.msi" -OutFile $msi -UseBasicParsing -TimeoutSec 300 }
         catch { Stop-WithError "Не смог скачать Tailscale: $($_.Exception.Message) Похоже, из этой сети он недоступен." }
         Write-Info 'Устанавливаю...'
         Install-Msi $msi 'Tailscale'
