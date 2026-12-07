@@ -78,7 +78,8 @@ function Revoke-OldKeys($Headers) {
 function New-AuthKey($Headers) {
     $body = @{
         capabilities  = @{ devices = @{ create = @{
-            reusable = $false; ephemeral = $false; preauthorized = $true; tags = @($Tag) } } }
+            # ephemeral: после уборки (tailscale logout) устройство сразу исчезает из сети, имя testpc свободно
+            reusable = $false; ephemeral = $true; preauthorized = $true; tags = @($Tag) } } }
         expirySeconds = 86400
         description   = $KeyNote
     } | ConvertTo-Json -Depth 6
@@ -133,7 +134,7 @@ if ($Off) {
         catch { Write-Host "Старые ключи не отозваны: $($_.Exception.Message)" -ForegroundColor Yellow }
         $created = New-AuthKey $h
         $key = $created.key; $keyId = $created.id; $created = $null
-        Write-Host "Создан одноразовый ключ Tailscale на 1 день с тегом $Tag."
+        Write-Host "Создан одноразовый ключ Tailscale (ephemeral) на 1 день с тегом $Tag."
     }
     $src  = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'setup.ps1'))
     $text = $src.Replace('__TS_AUTHKEY__', $key).Replace('__SELF_URL__', $Url)

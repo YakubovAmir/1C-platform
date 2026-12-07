@@ -116,12 +116,20 @@ if ($S.userCreated) {
                 Stop-Process -Force -ErrorAction SilentlyContinue
         }
         Invoke-Step "папка пользователя $U" {
-            Start-Sleep -Seconds 2
+            # Windows отпускает профиль не сразу после остановки процессов: пробуем до 3 минут.
             $prof = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'"
-            if ($prof) {
-                $path = $prof.LocalPath
-                $prof | Remove-CimInstance
-                if ($path -and (Test-Path $path)) { Remove-Item $path -Recurse -Force }
+            $path = if ($prof) { $prof.LocalPath } else { $null }
+            $until = (Get-Date).AddMinutes(3)
+            while ($true) {
+                Start-Sleep -Seconds 5
+                try {
+                    $prof = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'"
+                    if ($prof) { $prof | Remove-CimInstance }
+                    if ($path -and (Test-Path $path)) { Remove-Item $path -Recurse -Force }
+                    break
+                } catch {
+                    if ((Get-Date) -gt $until) { throw "$($_.Exception.Message) (папка $path)" }
+                }
             }
         }
         Invoke-Step "пользователь $U" { Remove-LocalUser -SID $sid }
