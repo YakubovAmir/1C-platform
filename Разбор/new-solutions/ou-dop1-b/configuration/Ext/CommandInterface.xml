@@ -1,0 +1,32 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<CommandInterface xmlns="http://v8.1c.ru/8.3/xcf/extrnprops" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="2.20">
+	<SubsystemsVisibility>
+		<Subsystem name="Subsystem.БухгалтерскийУчет">
+			<Visibility>
+				<xr:Common>false</xr:Common>
+			</Visibility>
+		</Subsystem>
+		<Subsystem name="Subsystem.Расчеты">
+			<Visibility>
+				<xr:Common>false</xr:Common>
+			</Visibility>
+		</Subsystem>
+		<Subsystem name="Subsystem.БизнесПроцессы">
+			<Visibility>
+				<xr:Common>false</xr:Common>
+			</Visibility>
+		</Subsystem>
+		<Subsystem name="Subsystem.УправляемыеФормы">
+			<Visibility>
+				<xr:Common>false</xr:Common>
+			</Visibility>
+		</Subsystem>
+	</SubsystemsVisibility>
+	<SubsystemsOrder>
+		<Subsystem>Subsystem.ОперативныйУчет</Subsystem>
+		<Subsystem>Subsystem.БухгалтерскийУчет</Subsystem>
+		<Subsystem>Subsystem.Расчеты</Subsystem>
+		<Subsystem>Subsystem.БизнесПроцессы</Subsystem>
+		<Subsystem>Subsystem.УправляемыеФормы</Subsystem>
+	</SubsystemsOrder>
+</CommandInterface>

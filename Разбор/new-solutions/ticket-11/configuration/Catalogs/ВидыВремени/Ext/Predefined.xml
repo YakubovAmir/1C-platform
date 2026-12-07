@@ -1,0 +1,15 @@
+﻿<?xml version="1.0" encoding="UTF-8"?>
+<PredefinedData xmlns="http://v8.1c.ru/8.3/xcf/predef" xmlns:v8="http://v8.1c.ru/8.1/data/core" xmlns:xr="http://v8.1c.ru/8.3/xcf/readable" xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="CatalogPredefinedItems" version="2.20">
+	<Item id="25de9e63-fd92-4cfd-b959-66f518bb6b8e">
+		<Name>Невыход</Name>
+		<Code>000000002</Code>
+		<Description>Невыход</Description>
+		<IsFolder>false</IsFolder>
+	</Item>
+	<Item id="05c81568-c0de-4816-9eff-2b561bfda94e">
+		<Name>Явка</Name>
+		<Code>000000001</Code>
+		<Description>Явка</Description>
+		<IsFolder>false</IsFolder>
+	</Item>
+</PredefinedData>
