@@ -1,22 +1,33 @@
 ﻿# Запускать на СВОЁМ компьютере, не на тестовом ПК. На тестовом ПК вписывается только строка из README.
 #
 # Кладёт скрипт, который скачивает строка "irm ... | iex", в публичный репозиторий YakubovAmir/t
-# (там только этот один файл); GitHub Pages раздаёт его по ссылке $Url. Исходники лежат здесь.
-#   .\publish.ps1               создать свежий одноразовый ключ Tailscale, выложить скрипт, дождаться ссылки
-#   .\publish.ps1 -Off          выключить ссылку (на её месте заглушка) и отозвать неиспользованные ключи
+# (там только эти файлы); GitHub Pages раздаёт их по ссылкам:
+#   вариант А (Tailscale):                  https://yakubovamir.github.io/t/    -> index.html
+#   вариант Б (туннель через офисный сервер): https://yakubovamir.github.io/t/b/  -> b/index.html
+# Исходники лежат здесь.
+#   .\publish.ps1               А: создать свежий одноразовый ключ Tailscale, выложить скрипт, дождаться ссылки
+#   .\publish.ps1 -Tunnel       Б: создать свежий ключ туннеля, разрешить его на сервере-посреднике, выложить скрипт
+#   .\publish.ps1 -Off          выключить обе ссылки (заглушки), отозвать ключи Tailscale и ключ туннеля
 #   .\publish.ps1 -SaveOAuth    один раз: сохранить OAuth client Tailscale (ID и секрет вводятся скрыто)
 #   .\publish.ps1 -ForgetOAuth  удалить сохранённый OAuth client с этого компьютера
-#   .\publish.ps1 -AskKey       не создавать ключ, а вставить готовый (tskey-auth-...)
+#   .\publish.ps1 -AskKey       А без OAuth: вставить готовый ключ (tskey-auth-...)
 param(
     [switch]$Off,
+    [switch]$Tunnel,
     [switch]$SaveOAuth,
     [switch]$ForgetOAuth,
     [switch]$AskKey,
     [switch]$NoWait,
-    [string]$Url    = 'https://yakubovamir.github.io/t/',
-    [string]$Repo   = 'https://github.com/YakubovAmir/t.git',
-    [string]$Branch = 'main',
-    [string]$Tag    = 'tag:testpc'
+    [string]$BaseUrl    = 'https://yakubovamir.github.io/t/',
+    [string]$Repo       = 'https://github.com/YakubovAmir/t.git',
+    [string]$Branch     = 'main',
+    [string]$Tag        = 'tag:testpc',
+    # Сервер-посредник для варианта Б: офисный WIN-DB. Снаружи он виден как 87.192.229.11:2222.
+    [string]$RelayHost  = '87.192.229.11',
+    [int]$RelayPort     = 2222,
+    [string]$RelayKnown = '[87.192.229.11]:2222',          # под этим именем его ключ записан в known_hosts здесь
+    [string[]]$RelayAdmin = @('sdq-server', 'sdq-server-out'), # как отсюда зайти на него администратором (офис / снаружи)
+    [int]$TunnelPort    = 22201
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -27,6 +38,10 @@ $Api       = 'https://api.tailscale.com/api/v2'
 # Зашифровано Windows (DPAPI): расшифровать может только этот пользователь на этом компьютере.
 $OAuthFile = Join-Path $env:LOCALAPPDATA 'ClaudeAccess\tailscale-oauth.xml'
 $KeyNote   = 'ClaudeAccess testpc'
+$UrlA      = $BaseUrl
+$UrlB      = $BaseUrl.TrimEnd('/') + '/b/'
+$RelayAk   = 'C:\Users\claudetunnel\.ssh\authorized_keys'
+$Stub      = "Write-Host 'Ссылка выключена. Попроси у владельца новую.' -ForegroundColor Yellow`n"
 
 function Invoke-Git {
     # Сообщения git в stderr (например "remote: ...") показываем, но не считаем ошибкой; ошибка = код выхода.
@@ -59,7 +74,7 @@ function Get-ApiHeaders {
     @{ Authorization = "Bearer $($r.access_token)" }
 }
 
-# Отзывает ключи, которые создал этот скрипт и которые ещё не использованы.
+# Отзывает ключи Tailscale, которые создал этот скрипт и которые ещё не использованы.
 # Устройства, уже вошедшие по ключу, это не трогает.
 function Revoke-OldKeys($Headers) {
     $n = 0
@@ -87,6 +102,80 @@ function New-AuthKey($Headers) {
     if ($r.key -notlike 'tskey-auth-*') { throw 'Tailscale не вернул ключ.' }
     $r
 }
+
+# Выполняет PowerShell на сервере-посреднике под администратором: сначала из офиса, потом снаружи.
+function Invoke-Relay([string]$Script) {
+    $b64 = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($Script))
+    foreach ($h in $RelayAdmin) {
+        $ErrorActionPreference = 'Continue'
+        $out = & ssh -o ConnectTimeout=8 $h "powershell -NoProfile -NonInteractive -EncodedCommand $b64" 2>&1 | ForEach-Object { "$_" }
+        $code = $LASTEXITCODE
+        if ($code -eq 255) { continue }                     # не дошли до сервера: пробуем другой путь
+        if ($code -ne 0) { throw "Сервер-посредник: $($out -join ' ')" }
+        return $out
+    }
+    throw "Не достучался до сервера-посредника ($($RelayAdmin -join ', '))."
+}
+
+# Оставляет на посреднике для claudetunnel только этот ключ (пустая строка: ни одного ключа туннеля).
+function Set-RelayKey([string]$Line) {
+    $lineB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Line))
+    Invoke-Relay @"
+`$ak = '$RelayAk'
+`$keep = @([IO.File]::ReadAllLines(`$ak) | Where-Object { `$_ -and `$_ -notlike '* claudeaccess-b-*' })
+`$new = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String('$lineB64'))
+if (`$new) { `$keep += `$new }
+[IO.File]::WriteAllLines(`$ak, [string[]]`$keep)
+"@ | Out-Null
+}
+
+# Кладёт файлы в репозиторий t одним коммитом, не трогая остальные и не переключая веток здесь.
+function Publish-Files([hashtable]$Files, [string]$Message) {
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('claude-access-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $tmp | Out-Null
+    try {
+        $parentArgs = @()
+        $remote = Invoke-Git ls-remote $Repo "refs/heads/$Branch"
+        $env:GIT_INDEX_FILE = Join-Path $tmp 'index'
+        if ($remote) {
+            $parent = ($remote -split '\s+')[0]
+            Invoke-Git fetch -q $Repo $Branch | Out-Null
+            Invoke-Git read-tree $parent | Out-Null
+            $parentArgs = @('-p', $parent)
+        }
+        $all = @{ '.nojekyll' = '' } + $Files
+        $i = 0
+        foreach ($path in $all.Keys) {
+            $file = Join-Path $tmp "f$i"; $i++
+            [IO.File]::WriteAllText($file, [string]$all[$path])         # UTF-8 без BOM: так irm его и прочтёт
+            $h = Invoke-Git hash-object -w --no-filters -- $file           # байт в байт, без замены концов строк
+            Invoke-Git update-index --add --cacheinfo "100644,$h,$path" | Out-Null
+        }
+        $tree   = Invoke-Git write-tree
+        $commit = Invoke-Git commit-tree $tree @parentArgs -m $Message -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
+        Invoke-Git push -q $Repo "${commit}:refs/heads/$Branch" | Out-Null
+    } finally {
+        Remove-Item Env:GIT_INDEX_FILE -ErrorAction SilentlyContinue
+        Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
+    }
+}
+
+# Ждёт, пока GitHub Pages начнёт отдавать ровно этот текст.
+function Wait-Url([string]$Url, [string]$Text) {
+    $want = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($Text))
+    $deadline = (Get-Date).AddMinutes(5)
+    while ((Get-Date) -lt $deadline) {
+        try {
+            $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -Headers @{ 'Cache-Control' = 'no-cache' } -TimeoutSec 20
+            if ([Convert]::ToBase64String($r.RawContentStream.ToArray()) -eq $want) { return $true }
+        } catch { }
+        Start-Sleep -Seconds 10
+    }
+    $false
+}
+
+# Новая выкладка = новая установка: у нового тестового ПК другой ключ SSH-сервера, старый забываем.
+function Clear-TestPcHostKey { Remove-Item -LiteralPath (Join-Path $HOME '.ssh\known_hosts_testpc') -Force -ErrorAction SilentlyContinue }
 
 # --- Разовые действия с OAuth client ---
 if ($ForgetOAuth) {
@@ -116,88 +205,90 @@ if ($SaveOAuth) {
     return
 }
 
-# --- Текст, который скачает тестовый ПК ---
+$src = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'setup.ps1'))
 $haveOAuth = Test-Path -LiteralPath $OAuthFile
-$keyId = $null
+
+# --- Выключить обе ссылки ---
 if ($Off) {
-    $text = "Write-Host 'Ссылка выключена. Попроси у владельца новую.' -ForegroundColor Yellow`n"
-    $msg  = 'Turn the access link off'
+    Publish-Files @{ 'index.html' = $Stub; 'b/index.html' = $Stub } 'Turn the access links off'
+    if ($haveOAuth) {
+        try { $n = Revoke-OldKeys (Get-ApiHeaders); Write-Host "Tailscale: отозвано неиспользованных ключей: $n" }
+        catch { Write-Host "Ключи Tailscale не отозваны: $($_.Exception.Message)" -ForegroundColor Yellow }
+    }
+    try { Set-RelayKey ''; Write-Host 'Сервер-посредник: ключ туннеля убран.' }
+    catch { Write-Host "Ключ туннеля на посреднике не убран: $($_.Exception.Message)" -ForegroundColor Yellow }
+    if ($NoWait) { Write-Host 'Ссылки выключены. GitHub обновит их за 1-2 минуты.' -ForegroundColor Green; return }
+    Write-Host 'Жду, пока GitHub обновит ссылки...'
+    if ((Wait-Url $UrlA $Stub) -and (Wait-Url $UrlB $Stub)) { Write-Host 'Готово: обе ссылки выключены.' -ForegroundColor Green }
+    else { Write-Host 'За 5 минут ссылки не обновились. Проверь на GitHub: YakubovAmir/t → Settings → Pages.' -ForegroundColor Yellow }
+    return
+}
+
+# --- Вариант Б: туннель через сервер-посредник ---
+if ($Tunnel) {
+    $hk = & ssh-keygen -F $RelayKnown 2>$null | Where-Object { $_ -and $_ -notmatch '^#' } |
+        ForEach-Object { $p = $_ -split '\s+'; "$($p[1]) $($p[2])" } | Where-Object { $_ -like 'ssh-ed25519 *' } | Select-Object -First 1
+    if (-not $hk) { throw "Нет ключа сервера $RelayKnown в known_hosts этого компьютера." }
+
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmm'
+    $kdir = Join-Path ([IO.Path]::GetTempPath()) ('claude-tunnel-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $kdir | Out-Null
+    try {
+        $kfile = Join-Path $kdir 'k'
+        & ssh-keygen -q -t ed25519 -N '""' -C "claudeaccess-b-$stamp" -f $kfile | Out-Null   # '""' = пустой пароль в PowerShell 5.1
+        if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$kfile.pub")) { throw 'ssh-keygen не создал ключ туннеля.' }
+        $priv = [IO.File]::ReadAllText($kfile).Trim()
+        $pub  = [IO.File]::ReadAllText("$kfile.pub").Trim()
+    } finally { Remove-Item -LiteralPath $kdir -Recurse -Force -ErrorAction SilentlyContinue }
+
+    # На посреднике этим ключом можно только держать туннель на одном порту: ни команд, ни других портов,
+    # ни выхода в офисную сеть. Через сутки ключ перестаёт работать сам.
+    $exp  = (Get-Date).ToUniversalTime().AddHours(24).ToString('yyyyMMddHHmm') + 'Z'
+    $line = "restrict,port-forwarding,permitlisten=`"127.0.0.1:$TunnelPort`",permitopen=`"127.0.0.1:1`"," +
+            "expiry-time=`"$exp`",command=`"cmd.exe /c exit`" $pub"
+    Set-RelayKey $line
+    Write-Host "Сервер-посредник: разрешён новый ключ туннеля (порт $TunnelPort, на сутки)."
+
+    $text = $src.Replace('__MODE__', 'tunnel').Replace('__SELF_URL__', $UrlB).
+        Replace('__RELAY_HOSTKEY__', $hk).Replace('__RELAY_HOST__', $RelayHost).Replace('__RELAY_PORT__', [string]$RelayPort).
+        Replace('__TUNNEL_PORT__', [string]$TunnelPort).Replace('__TUNNEL_KEY__', $priv)
+    $priv = $null
+    Publish-Files @{ 'b/index.html' = $text } 'Publish access setup B with a fresh tunnel key'
+    Clear-TestPcHostKey
+    if ($NoWait) { Write-Host 'Скрипт Б выложен. GitHub обновит ссылку за 1-2 минуты.' -ForegroundColor Green; return }
+    Write-Host 'Скрипт Б выложен. Жду, пока GitHub обновит ссылку...'
+    if (Wait-Url $UrlB $text) {
+        Write-Host 'Готово. На тестовом ПК можно вписывать:' -ForegroundColor Green
+        Write-Host "  irm $($UrlB.TrimEnd('/')) | iex" -ForegroundColor White
+    } else { Write-Host 'За 5 минут ссылка не обновилась. Проверь на GitHub: YakubovAmir/t → Settings → Pages.' -ForegroundColor Yellow }
+    return
+}
+
+# --- Вариант А: Tailscale ---
+$keyId = $null
+if ($AskKey -or -not $haveOAuth) {
+    if (-not $AskKey) { Write-Host 'OAuth client не сохранён (.\publish.ps1 -SaveOAuth), поэтому ключ нужен готовый.' -ForegroundColor Yellow }
+    $sec  = Read-Host 'Вставь auth key Tailscale (tskey-auth-...)' -AsSecureString
+    $key  = (New-Object Management.Automation.PSCredential('x', $sec)).GetNetworkCredential().Password.Trim()
+    if ($key -notmatch '^tskey-auth-[\w-]+$') { throw 'Это не похоже на auth key Tailscale (он начинается с tskey-auth-).' }
 } else {
-    if ($AskKey -or -not $haveOAuth) {
-        if (-not $AskKey) { Write-Host 'OAuth client не сохранён (.\publish.ps1 -SaveOAuth), поэтому ключ нужен готовый.' -ForegroundColor Yellow }
-        $sec  = Read-Host 'Вставь auth key Tailscale (tskey-auth-...)' -AsSecureString
-        $key  = (New-Object Management.Automation.PSCredential('x', $sec)).GetNetworkCredential().Password.Trim()
-        if ($key -notmatch '^tskey-auth-[\w-]+$') { throw 'Это не похоже на auth key Tailscale (он начинается с tskey-auth-).' }
-    } else {
-        $h = Get-ApiHeaders
-        try { $n = Revoke-OldKeys $h; if ($n) { Write-Host "Отозвано старых неиспользованных ключей: $n" } }
-        catch { Write-Host "Старые ключи не отозваны: $($_.Exception.Message)" -ForegroundColor Yellow }
-        $created = New-AuthKey $h
-        $key = $created.key; $keyId = $created.id; $created = $null
-        Write-Host "Создан одноразовый ключ Tailscale (ephemeral) на 1 день с тегом $Tag."
-    }
-    $src  = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'setup.ps1'))
-    $text = $src.Replace('__TS_AUTHKEY__', $key).Replace('__SELF_URL__', $Url)
-    $key  = $null
-    $msg  = 'Publish access setup with a fresh auth key'
+    $h = Get-ApiHeaders
+    try { $n = Revoke-OldKeys $h; if ($n) { Write-Host "Отозвано старых неиспользованных ключей: $n" } }
+    catch { Write-Host "Старые ключи не отозваны: $($_.Exception.Message)" -ForegroundColor Yellow }
+    $created = New-AuthKey $h
+    $key = $created.key; $keyId = $created.id; $created = $null
+    Write-Host "Создан одноразовый ключ Tailscale (ephemeral) на 1 день с тегом $Tag."
 }
+$text = $src.Replace('__MODE__', 'tailscale').Replace('__TS_AUTHKEY__', $key).Replace('__SELF_URL__', $UrlA)
+$key  = $null
+Publish-Files @{ 'index.html' = $text } 'Publish access setup with a fresh auth key'
+Clear-TestPcHostKey
+if ($NoWait) { Write-Host 'Скрипт выложен. GitHub обновит ссылку за 1-2 минуты.' -ForegroundColor Green; return }
 
-# --- Коммит в репозиторий t без переключения веток здесь: index.html и пустой .nojekyll ---
-$tmp = Join-Path ([IO.Path]::GetTempPath()) ('claude-access-' + [guid]::NewGuid().ToString('N'))
-New-Item -ItemType Directory -Path $tmp | Out-Null
-try {
-    $indexFile = Join-Path $tmp 'index.html'
-    $emptyFile = Join-Path $tmp 'empty'
-    [IO.File]::WriteAllText($indexFile, $text)          # UTF-8 без BOM: так irm его и прочтёт
-    [IO.File]::WriteAllText($emptyFile, '')
-    $hIndex = Invoke-Git hash-object -w --no-filters -- $indexFile   # байт в байт, без замены концов строк
-    $hEmpty = Invoke-Git hash-object -w --no-filters -- $emptyFile
-
-    $env:GIT_INDEX_FILE = Join-Path $tmp 'index'
-    try {
-        Invoke-Git update-index --add --cacheinfo "100644,$hIndex,index.html" | Out-Null
-        Invoke-Git update-index --add --cacheinfo "100644,$hEmpty,.nojekyll" | Out-Null
-        $tree = Invoke-Git write-tree
-    } finally { Remove-Item Env:GIT_INDEX_FILE }
-
-    $parentArgs = @()
-    $remote = Invoke-Git ls-remote $Repo "refs/heads/$Branch"
-    if ($remote) {
-        Invoke-Git fetch -q $Repo $Branch | Out-Null
-        $parentArgs = @('-p', (($remote -split '\s+')[0]))
-    }
-    $commit = Invoke-Git commit-tree $tree @parentArgs -m $msg -m 'Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>'
-    Invoke-Git push -q $Repo "${commit}:refs/heads/$Branch" | Out-Null
-} finally {
-    Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue
-}
-
-if (-not $Off) {
-    # Новый ключ = новая установка: у нового тестового ПК другой ключ SSH-сервера, старый забываем.
-    Remove-Item -LiteralPath (Join-Path $HOME '.ssh\known_hosts_testpc') -Force -ErrorAction SilentlyContinue
-}
-
-if ($Off -and $haveOAuth) {
-    try { $n = Revoke-OldKeys (Get-ApiHeaders); Write-Host "Отозвано неиспользованных ключей: $n" }
-    catch { Write-Host "Ключи не отозваны: $($_.Exception.Message)" -ForegroundColor Yellow }
-}
-
-$what = if ($Off) { 'Ссылка выключена' } else { 'Скрипт выложен' }
-if ($NoWait) { Write-Host "$what. GitHub обновит ссылку за 1-2 минуты." -ForegroundColor Green; return }
-
-# Ждём, пока GitHub Pages начнёт отдавать ровно этот файл.
-Write-Host "$what. Жду, пока GitHub обновит ссылку..."
-$want = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text))
+Write-Host 'Скрипт выложен. Жду, пока GitHub обновит ссылку...'
+$ready = Wait-Url $UrlA $text
 $text = $null
-$deadline = (Get-Date).AddMinutes(5)
-$ready = $false
-while ((Get-Date) -lt $deadline) {
-    try {
-        $r = Invoke-WebRequest -Uri $Url -UseBasicParsing -Headers @{ 'Cache-Control' = 'no-cache' } -TimeoutSec 20
-        if ([Convert]::ToBase64String($r.RawContentStream.ToArray()) -eq $want) { $ready = $true; break }
-    } catch { }
-    Start-Sleep -Seconds 10
-}
+
 # GitHub ищет ключи в публичных репозиториях и может сообщить о нашем Tailscale, а тот его отзовёт.
 if ($keyId) {
     try {
@@ -212,9 +303,7 @@ if ($keyId) {
 
 if (-not $ready) {
     Write-Host 'За 5 минут ссылка не обновилась. Проверь на GitHub: YakubovAmir/t → Settings → Pages.' -ForegroundColor Yellow
-} elseif ($Off) {
-    Write-Host 'Готово: ссылка выключена.' -ForegroundColor Green
 } else {
     Write-Host 'Готово. На тестовом ПК можно вписывать:' -ForegroundColor Green
-    Write-Host "  irm $Url | iex" -ForegroundColor White
+    Write-Host "  irm $($UrlA.TrimEnd('/')) | iex" -ForegroundColor White
 }

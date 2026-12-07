@@ -3,11 +3,13 @@
 # Что делает:
 #   - включает OpenSSH Server (встроен в Windows): вход только по ключу и только из сети Tailscale;
 #   - создаёт локального администратора "claude" со случайным паролем, которого никто не знает;
-#   - ставит Tailscale и подключает этот ПК к сети владельца под именем "testpc".
+#   - вариант А: ставит Tailscale и подключает этот ПК к сети владельца под именем "testpc";
+#   - вариант Б: без Tailscale, ПК сам держит обратный SSH-туннель к серверу-посреднику владельца.
 # Через 5 часов всё это удаляется само (Планировщик заданий, от имени SYSTEM).
 # Что было на ПК до запуска, скрипт не трогает.
 #
-# Запуск:          irm https://yakubovamir.github.io/t | iex
+# Запуск:          irm https://yakubovamir.github.io/t | iex      (А)
+#                  irm https://yakubovamir.github.io/t/b | iex    (Б)
 # Удалить сейчас:  Start-ScheduledTask ClaudeAccess-Cleanup   (PowerShell от администратора)
 # Ещё 5 часов:     запустить ту же строку ещё раз
 
@@ -16,9 +18,18 @@ function Install-ClaudeAccess {
     $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-    # Заполняет publish.ps1
-    $SelfUrl   = '__SELF_URL__'
-    $TsAuthKey = '__TS_AUTHKEY__'
+    # Заполняет publish.ps1. Вариант "tailscale": связь через Tailscale.
+    # Вариант "tunnel": ПК сам держит обратный SSH-туннель к серверу-посреднику, Claude заходит через него.
+    $Mode         = '__MODE__'
+    $SelfUrl      = '__SELF_URL__'
+    $TsAuthKey    = '__TS_AUTHKEY__'
+    $RelayHost    = '__RELAY_HOST__'
+    $RelayPort    = '__RELAY_PORT__'
+    $RelayHostKey = '__RELAY_HOSTKEY__'
+    $TunnelPort   = '__TUNNEL_PORT__'
+    $TunnelKey    = '__TUNNEL_KEY__'
+    $RelayUser    = 'claudetunnel'
+    $TunnelTask   = 'ClaudeAccess-Tunnel'
 
     $PubKey     = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOxCEnp0weH3FUkUatMbpg/DLlzDVMBNxC/XQf6UMNJE claude-testpc'
     $UserName   = 'claude'
@@ -81,7 +92,21 @@ $U = [string]$S.user
 $extra = Join-Path $Dir 'cleanup-extra.ps1'
 if (Test-Path $extra) { Invoke-Step 'то, что ставилось во время работы (cleanup-extra.ps1)' { & $extra } }
 
-# 2. Tailscale: выйти из сети и удалить программу со всеми её папками
+# 2. Туннель к серверу-посреднику (вариант без Tailscale): задание и его процессы
+if ($S.tunnelTask) {
+    Invoke-Step 'туннель: задание и процессы' {
+        Stop-ScheduledTask -TaskName $S.tunnelTask -ErrorAction SilentlyContinue
+        Unregister-ScheduledTask -TaskName $S.tunnelTask -Confirm:$false -ErrorAction SilentlyContinue
+        Get-CimInstance Win32_Process -Filter "Name='powershell.exe' OR Name='ssh.exe'" |
+            Where-Object { $_.CommandLine -like '*ClaudeAccess\tunnel*' } |
+            ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    }
+}
+if ($S.sshClientCap) {
+    Invoke-Step 'OpenSSH Client: удаление компонента Windows' { Remove-WindowsCapability -Online -Name $S.sshClientCap | Out-Null }
+}
+
+# 2б. Tailscale: выйти из сети и удалить программу со всеми её папками
 if ($S.tsInstalled) {
     if (Test-Path $TsExe) {
         Invoke-Step 'Tailscale: выход из сети' {
@@ -105,34 +130,20 @@ if ($S.tsInstalled) {
 # 3. Остановить OpenSSH: это закрывает все сеансы Claude
 if (Get-Service -Name sshd -ErrorAction SilentlyContinue) { Invoke-Step 'OpenSSH: остановка службы' { Stop-Service -Name sshd -Force } }
 
-# 4. Пользователь claude вместе с его папкой
+# 4. Пользователь claude (его папка убирается в шаге 6б, когда OpenSSH уже возвращён)
+$profSid = $null; $profPath = $null
 if ($S.userCreated) {
     $acc = Get-LocalUser -Name $U -ErrorAction SilentlyContinue
     if ($acc) {
-        $sid = $acc.SID.Value
+        $profSid = $acc.SID.Value
+        $prof = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$profSid'" -ErrorAction SilentlyContinue
+        if ($prof) { $profPath = $prof.LocalPath }
         Invoke-Step "процессы пользователя $U" {
             Get-Process -IncludeUserName -ErrorAction SilentlyContinue |
                 Where-Object { $_.UserName -and ($_.UserName -split '\\')[-1] -eq $U } |
                 Stop-Process -Force -ErrorAction SilentlyContinue
         }
-        Invoke-Step "папка пользователя $U" {
-            # Windows отпускает профиль не сразу после остановки процессов: пробуем до 3 минут.
-            $prof = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'"
-            $path = if ($prof) { $prof.LocalPath } else { $null }
-            $until = (Get-Date).AddMinutes(3)
-            while ($true) {
-                Start-Sleep -Seconds 5
-                try {
-                    $prof = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'"
-                    if ($prof) { $prof | Remove-CimInstance }
-                    if ($path -and (Test-Path $path)) { Remove-Item $path -Recurse -Force }
-                    break
-                } catch {
-                    if ((Get-Date) -gt $until) { throw "$($_.Exception.Message) (папка $path)" }
-                }
-            }
-        }
-        Invoke-Step "пользователь $U" { Remove-LocalUser -SID $sid }
+        Invoke-Step "пользователь $U" { Remove-LocalUser -SID $profSid }
     }
 }
 
@@ -177,6 +188,42 @@ if ($S.sshPre) {
         Invoke-Step 'OpenSSH: запись в реестре' { if (Test-Path 'HKLM:\SOFTWARE\OpenSSH') { Remove-Item 'HKLM:\SOFTWARE\OpenSSH' -Recurse -Force } }
     } else {
         Invoke-Step 'OpenSSH: оболочка по умолчанию' { Remove-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -ErrorAction SilentlyContinue }
+    }
+}
+
+# 6б. Папка пользователя claude. Если в него входили по SSH, Windows часто держит его профиль до перезагрузки:
+# пробуем 30 секунд, а если не вышло, папку удалит одноразовое задание при следующем включении ПК.
+if ($profSid) {
+    $until = (Get-Date).AddSeconds(30)
+    while ($true) {
+        try {
+            $ErrorActionPreference = 'Stop'
+            Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$profSid'" | Remove-CimInstance
+            if ($profPath -and (Test-Path $profPath)) { Remove-Item $profPath -Recurse -Force }
+            $ErrorActionPreference = 'Continue'
+            Write-Log "ok      папка пользователя $U"
+            break
+        } catch {
+            $ErrorActionPreference = 'Continue'
+            if ((Get-Date) -lt $until) { Start-Sleep -Seconds 5; continue }
+            try {
+                $profTask = 'ClaudeAccess-ProfileCleanup-' + ($profSid -split '-')[-1]
+                $boot = @"
+`$ProgressPreference = 'SilentlyContinue'
+Get-CimInstance Win32_UserProfile -Filter "SID='$profSid'" | Remove-CimInstance -ErrorAction SilentlyContinue
+if (Test-Path '$profPath') { Remove-Item '$profPath' -Recurse -Force -ErrorAction SilentlyContinue }
+Add-Content -Path '$LogPath' -Encoding UTF8 -Value "`$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  после перезагрузки: папка $profPath удалена: `$(-not (Test-Path '$profPath'))"
+Unregister-ScheduledTask -TaskName '$profTask' -Confirm:`$false
+"@
+                $enc = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($boot))
+                $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument "-NoProfile -ExecutionPolicy Bypass -EncodedCommand $enc"
+                $who = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+                Register-ScheduledTask -TaskName $profTask -Action $act -Trigger (New-ScheduledTaskTrigger -AtStartup) `
+                    -Principal $who -Description 'ClaudeAccess: удалит папку пользователя claude после перезагрузки' -Force -ErrorAction Stop | Out-Null
+                Write-Log "позже   папка пользователя $U ($profPath): Windows держит её до перезагрузки, удалится сама при следующем включении ПК"
+            } catch { Write-Log "ОШИБКА  папка пользователя $U ($profPath): $($_.Exception.Message)" }
+            break
+        }
     }
 }
 
@@ -265,11 +312,22 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
             Stop-WithError 'Это PowerShell (x86). Запусти обычный 64-битный PowerShell.'
         }
         if ([Environment]::OSVersion.Version.Build -lt 17763) { Stop-WithError 'Нужна Windows 10 версии 1809 или новее.' }
-        if ($TsAuthKey -notlike 'tskey-*') { Stop-WithError 'Скрипт не заполнен: в нём нет ключа Tailscale.' }
+        if ($Mode -eq 'tailscale') {
+            if ($TsAuthKey -notlike 'tskey-*') { Stop-WithError 'Скрипт не заполнен: в нём нет ключа Tailscale.' }
+        } elseif ($Mode -eq 'tunnel') {
+            if ($TunnelKey -notlike '-----BEGIN OPENSSH PRIVATE KEY-----*' -or $RelayHostKey -notlike 'ssh-*' -or
+                $TunnelPort -notmatch '^\d+$' -or $RelayPort -notmatch '^\d+$') {
+                Stop-WithError 'Скрипт не заполнен: в нём нет данных туннеля.'
+            }
+        } else { Stop-WithError 'Скрипт не заполнен: неизвестный вариант.' }
 
         # Повторный запуск: доступ уже есть, значит продлеваем ещё на 5 часов
         if (Test-Path $StateFile) {
             $old = Get-Content $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            $oldMode = if ($old.mode) { [string]$old.mode } else { 'tailscale' }
+            if ($old.complete -and $oldMode -ne $Mode) {
+                Stop-WithError "Здесь уже настроен другой вариант доступа ($oldMode). Сначала убери его: Start-ScheduledTask ClaudeAccess-Cleanup"
+            }
             if ($old.complete) {
                 $deadline = (Get-Date).AddHours($Hours)
                 $old.deadline = $deadline.ToString('o')
@@ -286,7 +344,7 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
         if (Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue) {
             Stop-WithError "На этом ПК уже есть пользователь $UserName. Скрипт чужое не трогает."
         }
-        if ((Test-Path $TsExe) -or (Get-Service -Name Tailscale -ErrorAction SilentlyContinue)) {
+        if ($Mode -eq 'tailscale' -and ((Test-Path $TsExe) -or (Get-Service -Name Tailscale -ErrorAction SilentlyContinue))) {
             Stop-WithError 'Tailscale на этом ПК уже установлен. Скрипт чужое не трогает: нужен вариант без Tailscale.'
         }
 
@@ -302,12 +360,12 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
 
         $deadline = (Get-Date).AddHours($Hours)
         $S = [ordered]@{
-            complete = $false; created = (Get-Date).ToString('o'); deadline = $deadline.ToString('o')
+            complete = $false; mode = $Mode; created = (Get-Date).ToString('o'); deadline = $deadline.ToString('o')
             user = $UserName; pubKey = $PubKey; fwRule = $FwRule; port = 22
             sshPre = $false; sshStartType = ''; sshWasRunning = $false
             sshCap = ''; sshMsiTried = $false; sshMsiCode = ''; sshFwNew = @()
             sshDataPre = $false; regKeyPre = $true; akPre = $false
-            userCreated = $false; tsInstalled = $false
+            userCreated = $false; tsInstalled = $false; tunnelTask = ''; sshClientCap = ''
         }
         Save-State
         Set-Content -Path $RemovePath -Value $RemoveScript -Encoding UTF8
@@ -346,7 +404,10 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
         $S.port = $port; Save-State
         if (-not $S.sshPre) {
             # Наш OpenSSH: пароли выключены, войти можно только пользователю claude
-            $head = "# ClaudeAccess: temporary, removed together with OpenSSH`r`nPasswordAuthentication no`r`nAllowUsers $UserName`r`n`r`n"
+            $head = "# ClaudeAccess: temporary, removed together with OpenSSH`r`nPasswordAuthentication no`r`nAllowUsers $UserName`r`n"
+            # Вариант с туннелем: снаружи OpenSSH не виден вообще, к нему ходит только туннель на этом же ПК
+            if ($Mode -eq 'tunnel') { $head += "ListenAddress 127.0.0.1`r`n" }
+            $head += "`r`n"
             [IO.File]::WriteAllText($cfg, $head + [IO.File]::ReadAllText($cfg))
             if (-not (Test-Path 'HKLM:\SOFTWARE\OpenSSH')) { New-Item -Path 'HKLM:\SOFTWARE\OpenSSH' | Out-Null }
             New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -Value $PsExe -PropertyType String -Force | Out-Null
@@ -372,6 +433,93 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
         if (-not $S.sshPre) { Restart-Service -Name sshd }
         Write-Info 'Готово: пароль никто не знает, войти можно только ключом Claude.'
 
+        if ($Mode -eq 'tunnel') {
+            # Входящих портов не открываем: к OpenSSH ходит только туннель с этого же ПК
+            Write-Step 'Брандмауэр'
+            foreach ($r in @($S.sshFwNew)) { Disable-NetFirewallRule -Name $r -ErrorAction SilentlyContinue }
+            Write-Info 'Входящих портов не открываю: Claude заходит через туннель, который этот ПК держит сам.'
+
+            Write-Step "Туннель к серверу-посреднику $RelayHost"
+            $sshExe = @((Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'), (Join-Path $env:ProgramFiles 'OpenSSH\ssh.exe')) |
+                Where-Object { Test-Path $_ } | Select-Object -First 1
+            if (-not $sshExe) {
+                Write-Info 'Ставлю клиент SSH (встроенный компонент Windows)...'
+                $cap = Get-WindowsCapability -Online -Name 'OpenSSH.Client*' | Select-Object -First 1
+                if (-not $cap) { Stop-WithError 'Не нашёл клиент SSH для этой Windows.' }
+                if ($cap.State -ne 'Installed') { $S.sshClientCap = $cap.Name; Save-State }
+                Add-WindowsCapability -Online -Name $cap.Name | Out-Null
+                $sshExe = Join-Path $env:SystemRoot 'System32\OpenSSH\ssh.exe'
+                if (-not (Test-Path $sshExe)) { Stop-WithError 'Клиент SSH не поставился.' }
+            }
+            $keyFile = Join-Path $Dir 'tunnel_key'
+            $runFile = Join-Path $Dir 'tunnel.ps1'
+            $tunLog  = Join-Path $Dir 'tunnel.log'
+            [IO.File]::WriteAllText($keyFile, (($TunnelKey.Trim() -replace "`r", '') + "`n"))
+            & icacls.exe $keyFile /setowner '*S-1-5-18' | Out-Null
+            & icacls.exe $keyFile /inheritance:r /grant:r '*S-1-5-18:F' '*S-1-5-32-544:F' | Out-Null
+            if ($LASTEXITCODE -ne 0) { Stop-WithError 'Не смог закрыть ключ туннеля от посторонних.' }
+            [IO.File]::WriteAllText((Join-Path $Dir 'relay_known_hosts'), "relay $RelayHostKey`n")
+            $run = @'
+# ClaudeAccess: держит обратный SSH-туннель к серверу-посреднику. Запускается заданием ClaudeAccess-Tunnel (SYSTEM).
+$Dir = Join-Path $env:ProgramData 'ClaudeAccess'
+$Log = Join-Path $Dir 'tunnel.log'
+while ($true) {
+    if ((Test-Path $Log) -and (Get-Item $Log).Length -gt 1MB) { Remove-Item $Log -Force }
+    Add-Content -Path $Log -Value "$(Get-Date -Format s)  connect"
+    # Журнал ssh пишем построчно сами: так его можно читать, пока туннель работает
+    & 'SSH_EXE' -F none -N -T -p RELAY_PORT -i "$Dir\tunnel_key" -o LogLevel=VERBOSE `
+        -o BatchMode=yes -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=30 `
+        -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes `
+        -o HostKeyAlias=relay -o "UserKnownHostsFile=$Dir\relay_known_hosts" `
+        -R '127.0.0.1:TUNNEL_PORT:127.0.0.1:SSH_PORT' 'RELAY_USER@RELAY_HOST' 2>&1 |
+        ForEach-Object { Add-Content -Path $Log -Value "$(Get-Date -Format s)  $_" }
+    Add-Content -Path $Log -Value "$(Get-Date -Format s)  exit $LASTEXITCODE"
+    Start-Sleep -Seconds 15
+}
+'@
+            $run = $run.Replace('SSH_EXE', $sshExe).Replace('RELAY_PORT', $RelayPort).Replace('TUNNEL_PORT', $TunnelPort).
+                Replace('SSH_PORT', [string]$port).Replace('RELAY_USER', $RelayUser).Replace('RELAY_HOST', $RelayHost)
+            Set-Content -Path $runFile -Value $run -Encoding UTF8
+
+            $S.tunnelTask = $TunnelTask; Save-State
+            $act = New-ScheduledTaskAction -Execute $PsExe -Argument "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$runFile`""
+            $trg = New-ScheduledTaskTrigger -AtStartup
+            $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) `
+                -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
+            $desc = 'ClaudeAccess: временный туннель для Claude, удалится сам'
+            try {
+                $who = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+                Register-ScheduledTask -TaskName $TunnelTask -Action $act -Trigger $trg -Principal $who -Settings $set -Description $desc -Force | Out-Null
+            } catch {
+                $who = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+                Register-ScheduledTask -TaskName $TunnelTask -Action $act -Trigger $trg -Principal $who -Settings $set -Description $desc -Force | Out-Null
+            }
+            Start-ScheduledTask -TaskName $TunnelTask
+
+            # Ждём: последняя попытка в журнале прошла вход и ssh ещё жив (ошибка с портом закрыла бы его сразу)
+            Write-Info "Подключаюсь к $RelayHost (до минуты)..."
+            $up = $false; $txt = ''
+            for ($i = 0; $i -lt 15 -and -not $up; $i++) {
+                Start-Sleep -Seconds 4
+                if (-not (Test-Path $tunLog)) { continue }
+                try {
+                    $fs = [IO.File]::Open($tunLog, 'Open', 'Read', 'ReadWrite')
+                    $sr = New-Object IO.StreamReader($fs); $txt = $sr.ReadToEnd(); $sr.Close()
+                } catch { continue }   # журнал как раз дописывается: прочтём в следующий раз
+                $last = $txt.Substring([Math]::Max(0, $txt.LastIndexOf('  connect')))
+                if ($last -match 'Authenticated to' -and $last -notmatch '  exit ') {
+                    Start-Sleep -Seconds 6
+                    $alive = Get-CimInstance Win32_Process -Filter "Name='ssh.exe'" | Where-Object { $_.CommandLine -like '*ClaudeAccess\tunnel_key*' }
+                    if ($alive) { $up = $true }
+                }
+            }
+            if (-not $up) {
+                $tail = ($txt -split "`r?`n" | Where-Object { $_ -match '\S' } | Select-Object -Last 6) -join ' | '
+                Stop-WithError "Туннель к $RelayHost не поднялся. Журнал: $tail"
+            }
+            $where = "Туннель поднят: $RelayHost, порт $TunnelPort на нём"
+            $how   = 'ssh testpc-b  (через сервер-посредник, только по ключу)'
+        } else {
         # Брандмауэр: порт SSH открыт только для адресов Tailscale
         Write-Step 'Брандмауэр'
         Remove-NetFirewallRule -Name $FwRule -ErrorAction SilentlyContinue
@@ -401,6 +549,9 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
         $tsIp = [string](& $TsExe ip -4 | Select-Object -First 1)
         $tsDns = ''
         try { $tsDns = ([string](& $TsExe status --json | ConvertFrom-Json).Self.DNSName).TrimEnd('.') } catch { }
+        $where = "Этот ПК в Tailscale: $TsName  $tsIp  $tsDns"
+        $how   = "ssh $UserName@$TsName  (только по ключу)"
+        }
 
         if (-not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) {
             Stop-WithError "OpenSSH не слушает порт $port."
@@ -409,8 +560,8 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
         $S.complete = $true; Save-State
         Write-Info ''
         Write-Info '=== Готово ===' 'Green'
-        Write-Info "Этот ПК в Tailscale: $TsName  $tsIp  $tsDns" 'Green'
-        Write-Info "Claude входит так:   ssh $UserName@$TsName  (только по ключу)" 'Green'
+        Write-Info $where 'Green'
+        Write-Info "Claude входит так:   $how" 'Green'
         Write-Info "Всё удалится само:   $($deadline.ToString('dd.MM.yyyy HH:mm'))" 'Green'
         Write-Info 'Удалить раньше:      Start-ScheduledTask ClaudeAccess-Cleanup' 'Green'
         Write-Info 'Ещё 5 часов:         запусти ту же строку ещё раз' 'Green'
