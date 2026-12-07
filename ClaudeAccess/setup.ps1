@@ -1,0 +1,423 @@
+﻿# ClaudeAccess: временный удалённый доступ Claude к этому компьютеру с Windows.
+#
+# Что делает:
+#   - включает OpenSSH Server (встроен в Windows): вход только по ключу и только из сети Tailscale;
+#   - создаёт локального администратора "claude" со случайным паролем, которого никто не знает;
+#   - ставит Tailscale и подключает этот ПК к сети владельца под именем "testpc".
+# Через 5 часов всё это удаляется само (Планировщик заданий, от имени SYSTEM).
+# Что было на ПК до запуска, скрипт не трогает.
+#
+# Запуск:          irm https://yakubovamir.github.io/t | iex
+# Удалить сейчас:  Start-ScheduledTask ClaudeAccess-Cleanup   (PowerShell от администратора)
+# Ещё 5 часов:     запустить ту же строку ещё раз
+
+function Install-ClaudeAccess {
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+
+    # Заполняет publish.ps1
+    $SelfUrl   = '__SELF_URL__'
+    $TsAuthKey = '__TS_AUTHKEY__'
+
+    $PubKey     = 'ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOxCEnp0weH3FUkUatMbpg/DLlzDVMBNxC/XQf6UMNJE claude-testpc'
+    $UserName   = 'claude'
+    $TsName     = 'testpc'
+    $Hours      = 5
+    $TaskName   = 'ClaudeAccess-Cleanup'
+    $FwRule     = 'ClaudeAccess-SSH'
+    $Dir        = Join-Path $env:ProgramData 'ClaudeAccess'
+    $StateFile  = Join-Path $Dir 'state.json'
+    $RemovePath = Join-Path $Dir 'remove.ps1'
+    $LogFile    = Join-Path $Dir 'setup.log'
+    $PsExe      = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $TsExe      = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
+
+    # Уборка. Кладётся на ПК при установке и запускается Планировщиком через 5 часов
+    # или сразу, если установка не удалась.
+    $RemoveScript = @'
+# ClaudeAccess: убирает всё, что поставил установочный скрипт.
+# Запускается Планировщиком заданий (SYSTEM) или вручную от администратора.
+$ErrorActionPreference = 'Continue'
+$ProgressPreference = 'SilentlyContinue'
+$Dir       = Join-Path $env:ProgramData 'ClaudeAccess'
+$StateFile = Join-Path $Dir 'state.json'
+$TaskName  = 'ClaudeAccess-Cleanup'
+$LogPath   = Join-Path $env:windir 'Temp\ClaudeAccess-cleanup.log'
+$TsExe     = Join-Path $env:ProgramFiles 'Tailscale\tailscale.exe'
+
+function Write-Log([string]$Text) {
+    $line = "$(Get-Date -Format 'yyyy-MM-dd HH:mm:ss')  $Text"
+    Write-Host $line
+    Add-Content -Path $LogPath -Value $line -Encoding UTF8
+}
+function Invoke-Step([string]$What, [scriptblock]$Do) {
+    try { $ErrorActionPreference = 'Stop'; & $Do; Write-Log "ok      $What" }
+    catch { Write-Log "ОШИБКА  $What : $($_.Exception.Message)" }
+}
+function Find-Uninstall([string]$Pattern) {
+    Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+        ForEach-Object { Get-ItemProperty -Path $_.PSPath -ErrorAction SilentlyContinue } |
+        Where-Object { $_.DisplayName -like $Pattern -and $_.PSChildName -match '^\{[0-9A-Fa-f-]+\}$' } |
+        Select-Object -First 1
+}
+function Remove-Msi([string]$Code) {
+    if (-not $Code) { return }
+    $p = Start-Process -FilePath msiexec.exe -ArgumentList "/x $Code /quiet /norestart" -Wait -PassThru
+    if ($p.ExitCode -notin 0, 1605, 3010) { throw "msiexec вернул код $($p.ExitCode)" }
+}
+
+Write-Log '=== ClaudeAccess: уборка началась ==='
+if (-not (Test-Path $StateFile)) {
+    Write-Log 'Нет state.json: убирать нечего, удаляю только задание и папку.'
+    Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+    if (Test-Path $Dir) { Remove-Item $Dir -Recurse -Force -ErrorAction SilentlyContinue }
+    return
+}
+$S = Get-Content $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+$U = [string]$S.user
+
+# 1. То, что Claude поставил во время работы (Claude дописывает сюда команды удаления)
+$extra = Join-Path $Dir 'cleanup-extra.ps1'
+if (Test-Path $extra) { Invoke-Step 'то, что ставилось во время работы (cleanup-extra.ps1)' { & $extra } }
+
+# 2. Tailscale: выйти из сети и удалить программу со всеми её папками
+if ($S.tsInstalled) {
+    if (Test-Path $TsExe) {
+        Invoke-Step 'Tailscale: выход из сети' {
+            $p = Start-Process -FilePath $TsExe -ArgumentList 'logout' -WindowStyle Hidden -PassThru
+            if (-not $p.WaitForExit(30000)) { $p.Kill(); throw 'не ответил за 30 секунд' }
+        }
+    }
+    Invoke-Step 'Tailscale: закрыть значок в трее' { Get-Process -Name 'tailscale-ipn' -ErrorAction SilentlyContinue | Stop-Process -Force }
+    Invoke-Step 'Tailscale: удаление программы' { $u = Find-Uninstall 'Tailscale*'; if ($u) { Remove-Msi $u.PSChildName } }
+    Invoke-Step 'Tailscale: оставшиеся папки' {
+        foreach ($p in @((Join-Path $env:ProgramData 'Tailscale'), (Join-Path $env:ProgramFiles 'Tailscale'))) {
+            if (Test-Path $p) { Remove-Item $p -Recurse -Force }
+        }
+        Get-ChildItem (Join-Path $env:SystemDrive 'Users') -Directory -ErrorAction SilentlyContinue | ForEach-Object {
+            $p = Join-Path $_.FullName 'AppData\Local\Tailscale'
+            if (Test-Path $p) { Remove-Item $p -Recurse -Force }
+        }
+    }
+}
+
+# 3. Остановить OpenSSH: это закрывает все сеансы Claude
+if (Get-Service -Name sshd -ErrorAction SilentlyContinue) { Invoke-Step 'OpenSSH: остановка службы' { Stop-Service -Name sshd -Force } }
+
+# 4. Пользователь claude вместе с его папкой
+if ($S.userCreated) {
+    $acc = Get-LocalUser -Name $U -ErrorAction SilentlyContinue
+    if ($acc) {
+        $sid = $acc.SID.Value
+        Invoke-Step "процессы пользователя $U" {
+            Get-Process -IncludeUserName -ErrorAction SilentlyContinue |
+                Where-Object { $_.UserName -and ($_.UserName -split '\\')[-1] -eq $U } |
+                Stop-Process -Force -ErrorAction SilentlyContinue
+        }
+        Invoke-Step "папка пользователя $U" {
+            Start-Sleep -Seconds 2
+            $prof = Get-CimInstance -ClassName Win32_UserProfile -Filter "SID='$sid'"
+            if ($prof) {
+                $path = $prof.LocalPath
+                $prof | Remove-CimInstance
+                if ($path -and (Test-Path $path)) { Remove-Item $path -Recurse -Force }
+            }
+        }
+        Invoke-Step "пользователь $U" { Remove-LocalUser -SID $sid }
+    }
+}
+
+# 5. Наше правило брандмауэра
+Invoke-Step 'брандмауэр: правило ClaudeAccess' { Remove-NetFirewallRule -Name $S.fwRule -ErrorAction SilentlyContinue }
+
+# 6. OpenSSH: если он был до нас, вернуть как было, иначе удалить целиком
+if ($S.sshPre) {
+    $ak = Join-Path $env:ProgramData 'ssh\administrators_authorized_keys'
+    Invoke-Step 'OpenSSH: убрать ключ Claude' {
+        if (Test-Path $ak) {
+            if ($S.akPre) {
+                $rest = @([IO.File]::ReadAllLines($ak) | Where-Object { $_ -ne $S.pubKey })
+                [IO.File]::WriteAllLines($ak, [string[]]$rest)
+            } else { Remove-Item $ak -Force }
+        }
+    }
+    Invoke-Step 'OpenSSH: вернуть службу как было' {
+        $mode = switch ([string]$S.sshStartType) { 'Auto' { 'Automatic' } 'Disabled' { 'Disabled' } default { 'Manual' } }
+        Set-Service -Name sshd -StartupType $mode
+        if ($S.sshWasRunning) { Start-Service -Name sshd }
+    }
+} else {
+    if ($S.sshCap) { Invoke-Step 'OpenSSH: удаление компонента Windows' { Remove-WindowsCapability -Online -Name $S.sshCap | Out-Null } }
+    if ($S.sshMsiTried) {
+        Invoke-Step 'OpenSSH: удаление программы' {
+            $code = [string]$S.sshMsiCode
+            if (-not $code) { $u = Find-Uninstall 'OpenSSH*'; if ($u) { $code = $u.PSChildName } }
+            Remove-Msi $code
+        }
+    }
+    Invoke-Step 'OpenSSH: его правила брандмауэра' {
+        foreach ($r in @($S.sshFwNew)) { if ($r) { Remove-NetFirewallRule -Name $r -ErrorAction SilentlyContinue } }
+    }
+    if (-not $S.sshDataPre) {
+        Invoke-Step 'OpenSSH: папка настроек и ключей' {
+            $p = Join-Path $env:ProgramData 'ssh'
+            if (Test-Path $p) { Remove-Item $p -Recurse -Force }
+        }
+    }
+    if (-not $S.regKeyPre) {
+        Invoke-Step 'OpenSSH: запись в реестре' { if (Test-Path 'HKLM:\SOFTWARE\OpenSSH') { Remove-Item 'HKLM:\SOFTWARE\OpenSSH' -Recurse -Force } }
+    } else {
+        Invoke-Step 'OpenSSH: оболочка по умолчанию' { Remove-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -ErrorAction SilentlyContinue }
+    }
+}
+
+# 7. Папка ClaudeAccess и само задание
+Invoke-Step 'папка ClaudeAccess' { Remove-Item $Dir -Recurse -Force }
+Write-Log '=== уборка закончена ==='
+Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction SilentlyContinue
+'@
+
+    function Write-Info([string]$Text, [string]$Color = 'Gray') {
+        Write-Host $Text -ForegroundColor $Color
+        if (Test-Path $Dir) { Add-Content -Path $LogFile -Value "$(Get-Date -Format 'HH:mm:ss')  $Text" -Encoding UTF8 }
+    }
+    function Write-Step([string]$Text) { Write-Info ''; Write-Info "==> $Text" 'Cyan' }
+    function Stop-WithError([string]$Text) { throw $Text }
+    function Save-State { $S | ConvertTo-Json | Set-Content -Path $StateFile -Encoding UTF8 }
+    function Register-Cleanup([datetime]$At) {
+        $action  = New-ScheduledTaskAction -Execute $PsExe -Argument "-NoProfile -ExecutionPolicy Bypass -File `"$RemovePath`""
+        $trigger = New-ScheduledTaskTrigger -Once -At $At
+        $set     = New-ScheduledTaskSettingsSet -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit (New-TimeSpan -Hours 1)
+        $desc    = 'ClaudeAccess: убирает временный доступ Claude'
+        try {
+            $who = New-ScheduledTaskPrincipal -UserId 'S-1-5-18' -LogonType ServiceAccount -RunLevel Highest
+            Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $who -Settings $set -Description $desc -Force | Out-Null
+        } catch {
+            $who = New-ScheduledTaskPrincipal -UserId 'SYSTEM' -LogonType ServiceAccount -RunLevel Highest
+            Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger $trigger -Principal $who -Settings $set -Description $desc -Force | Out-Null
+        }
+    }
+    function Find-Uninstall([string]$Pattern) {
+        Get-ChildItem 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall' -ErrorAction SilentlyContinue |
+            ForEach-Object { Get-ItemProperty -Path $_.PSPath -ErrorAction SilentlyContinue } |
+            Where-Object { $_.DisplayName -like $Pattern -and $_.PSChildName -match '^\{[0-9A-Fa-f-]+\}$' } |
+            Select-Object -First 1
+    }
+    function Install-Msi([string]$Path, [string]$Name) {
+        $p = Start-Process -FilePath msiexec.exe -ArgumentList "/i `"$Path`" /quiet /norestart" -Wait -PassThru
+        Remove-Item $Path -Force -ErrorAction SilentlyContinue
+        if ($p.ExitCode -notin 0, 3010) { Stop-WithError "Установщик $Name завершился с кодом $($p.ExitCode)." }
+    }
+    function Get-SshFirewallRules {
+        Get-NetFirewallRule | Where-Object { ($_.Name -like '*ssh*' -or $_.DisplayName -like '*ssh*') -and $_.Name -ne $FwRule } |
+            ForEach-Object { $_.Name }
+    }
+    function Install-OpenSsh {
+        try {
+            Write-Info 'Ставлю встроенный компонент Windows, это может занять несколько минут...'
+            $cap = Get-WindowsCapability -Online -Name 'OpenSSH.Server*' | Select-Object -First 1
+            if ($cap) {
+                $S.sshCap = $cap.Name; Save-State
+                Add-WindowsCapability -Online -Name $cap.Name | Out-Null
+                if (Get-Service -Name sshd -ErrorAction SilentlyContinue) { return }
+            }
+        } catch { Write-Info "Через Windows Update не вышло: $($_.Exception.Message)" 'Yellow' }
+
+        Write-Info 'Пробую установщик OpenSSH от Microsoft с GitHub...'
+        $arch  = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'ARM64' } else { 'Win64' }
+        $rel   = Invoke-RestMethod -Uri 'https://api.github.com/repos/PowerShell/Win32-OpenSSH/releases/latest' -UseBasicParsing
+        $asset = $rel.assets | Where-Object { $_.name -like "OpenSSH-$arch-*.msi" } | Select-Object -First 1
+        if (-not $asset) { Stop-WithError 'Не нашёл установщик OpenSSH на GitHub.' }
+        $msi = Join-Path $Dir $asset.name
+        Invoke-WebRequest -Uri $asset.browser_download_url -OutFile $msi -UseBasicParsing
+        $S.sshMsiTried = $true; Save-State
+        Install-Msi $msi 'OpenSSH'
+        $u = Find-Uninstall 'OpenSSH*'
+        if ($u) { $S.sshMsiCode = [string]$u.PSChildName; Save-State }
+        if (-not (Get-Service -Name sshd -ErrorAction SilentlyContinue)) { Stop-WithError 'OpenSSH поставился, но службы sshd нет.' }
+    }
+
+    $rollback = $false
+    try {
+        # Права администратора: если их нет, перезапускаемся с ними (одно «Да» в окне Windows)
+        $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
+        if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            if ($SelfUrl -notlike 'https://*') { Stop-WithError 'Запусти PowerShell от имени администратора.' }
+            Write-Host 'Нужны права администратора. Windows сейчас спросит разрешение: нажми «Да».' -ForegroundColor Yellow
+            try {
+                Start-Process -FilePath $PsExe -Verb RunAs -ArgumentList "-NoProfile -NoExit -ExecutionPolicy Bypass -Command `"irm '$SelfUrl' | iex`""
+                Write-Host 'Дальше всё идёт в новом окне.' -ForegroundColor Yellow
+            } catch {
+                Write-Host 'Без прав администратора настроить доступ нельзя.' -ForegroundColor Red
+            }
+            return
+        }
+        if ([Environment]::Is64BitOperatingSystem -and -not [Environment]::Is64BitProcess) {
+            Stop-WithError 'Это PowerShell (x86). Запусти обычный 64-битный PowerShell.'
+        }
+        if ([Environment]::OSVersion.Version.Build -lt 17763) { Stop-WithError 'Нужна Windows 10 версии 1809 или новее.' }
+        if ($TsAuthKey -notlike 'tskey-*') { Stop-WithError 'Скрипт не заполнен: в нём нет ключа Tailscale.' }
+
+        # Повторный запуск: доступ уже есть, значит продлеваем ещё на 5 часов
+        if (Test-Path $StateFile) {
+            $old = Get-Content $StateFile -Raw -Encoding UTF8 | ConvertFrom-Json
+            if ($old.complete) {
+                $deadline = (Get-Date).AddHours($Hours)
+                $old.deadline = $deadline.ToString('o')
+                $old | ConvertTo-Json | Set-Content -Path $StateFile -Encoding UTF8
+                Register-Cleanup $deadline
+                Write-Info "Доступ уже настроен. Продлил: всё удалится $($deadline.ToString('dd.MM.yyyy HH:mm'))." 'Green'
+                return
+            }
+            Write-Info 'Нашёл незаконченную прошлую установку, сначала убираю её.' 'Yellow'
+            & $PsExe -NoProfile -ExecutionPolicy Bypass -File $RemovePath
+        }
+
+        # Чужое не трогаем
+        if (Get-LocalUser -Name $UserName -ErrorAction SilentlyContinue) {
+            Stop-WithError "На этом ПК уже есть пользователь $UserName. Скрипт чужое не трогает."
+        }
+        if ((Test-Path $TsExe) -or (Get-Service -Name Tailscale -ErrorAction SilentlyContinue)) {
+            Stop-WithError 'Tailscale на этом ПК уже установлен. Скрипт чужое не трогает: нужен вариант без Tailscale.'
+        }
+
+        Write-Host ''
+        Write-Host 'ClaudeAccess: временный доступ для Claude' -ForegroundColor White
+        Write-Host "Через $Hours часов всё, что поставит этот скрипт, удалится само." -ForegroundColor White
+
+        # Папка с уборкой: доступ только у SYSTEM и администраторов
+        New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+        $rollback = $true
+        & icacls.exe $Dir /inheritance:r /grant:r '*S-1-5-18:(OI)(CI)F' '*S-1-5-32-544:(OI)(CI)F' | Out-Null
+        if ($LASTEXITCODE -ne 0) { Stop-WithError 'Не смог закрыть папку ClaudeAccess от посторонних.' }
+
+        $deadline = (Get-Date).AddHours($Hours)
+        $S = [ordered]@{
+            complete = $false; created = (Get-Date).ToString('o'); deadline = $deadline.ToString('o')
+            user = $UserName; pubKey = $PubKey; fwRule = $FwRule; port = 22
+            sshPre = $false; sshStartType = ''; sshWasRunning = $false
+            sshCap = ''; sshMsiTried = $false; sshMsiCode = ''; sshFwNew = @()
+            sshDataPre = $false; regKeyPre = $true; akPre = $false
+            userCreated = $false; tsInstalled = $false
+        }
+        Save-State
+        Set-Content -Path $RemovePath -Value $RemoveScript -Encoding UTF8
+        Register-Cleanup $deadline
+        Write-Info "Уборка назначена на $($deadline.ToString('dd.MM.yyyy HH:mm'))."
+
+        # OpenSSH Server
+        Write-Step 'OpenSSH Server'
+        $svc = Get-Service -Name sshd -ErrorAction SilentlyContinue
+        if ($svc) {
+            $S.sshPre = $true
+            $S.sshStartType = [string](Get-CimInstance -ClassName Win32_Service -Filter "Name='sshd'").StartMode
+            $S.sshWasRunning = ($svc.Status -eq 'Running')
+            Save-State
+            Write-Info 'OpenSSH уже был на этом ПК: пользуюсь им, потом верну как было.'
+        } else {
+            $S.sshDataPre = Test-Path (Join-Path $env:ProgramData 'ssh')
+            $S.regKeyPre  = Test-Path 'HKLM:\SOFTWARE\OpenSSH'
+            $fwBefore = @(Get-SshFirewallRules)
+            Save-State
+            Install-OpenSsh
+            $S.sshFwNew = @(Get-SshFirewallRules | Where-Object { $fwBefore -notcontains $_ })
+            Save-State
+        }
+        if (-not ($S.sshPre -and $S.sshWasRunning)) {
+            Set-Service -Name sshd -StartupType Automatic
+            Start-Service -Name sshd
+        }
+        $cfg = Join-Path $env:ProgramData 'ssh\sshd_config'
+        for ($i = 0; $i -lt 20 -and -not (Test-Path $cfg); $i++) { Start-Sleep -Seconds 1 }
+        $port = 22
+        if (Test-Path $cfg) {
+            $m = Select-String -Path $cfg -Pattern '^\s*Port\s+(\d+)' | Select-Object -First 1
+            if ($m) { $port = [int]$m.Matches[0].Groups[1].Value }
+        }
+        $S.port = $port; Save-State
+        if (-not $S.sshPre) {
+            # Наш OpenSSH: пароли выключены, войти можно только пользователю claude
+            $head = "# ClaudeAccess: temporary, removed together with OpenSSH`r`nPasswordAuthentication no`r`nAllowUsers $UserName`r`n`r`n"
+            [IO.File]::WriteAllText($cfg, $head + [IO.File]::ReadAllText($cfg))
+            if (-not (Test-Path 'HKLM:\SOFTWARE\OpenSSH')) { New-Item -Path 'HKLM:\SOFTWARE\OpenSSH' | Out-Null }
+            New-ItemProperty -Path 'HKLM:\SOFTWARE\OpenSSH' -Name DefaultShell -Value $PsExe -PropertyType String -Force | Out-Null
+        }
+
+        # Пользователь claude: случайный пароль, вход только по ключу
+        Write-Step "Пользователь $UserName"
+        $bytes = New-Object byte[] 24
+        [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+        $pw = ConvertTo-SecureString ([Convert]::ToBase64String($bytes) + 'Aa1!') -AsPlainText -Force
+        $S.userCreated = $true; Save-State
+        New-LocalUser -Name $UserName -Password $pw -PasswordNeverExpires -AccountNeverExpires -FullName 'Claude' -Description 'Временный доступ Claude, удалится сам' | Out-Null
+        Add-LocalGroupMember -SID 'S-1-5-32-544' -Member $UserName
+
+        $ak = Join-Path $env:ProgramData 'ssh\administrators_authorized_keys'
+        $S.akPre = Test-Path $ak; Save-State
+        $lines = @()
+        if ($S.akPre) { $lines = @([IO.File]::ReadAllLines($ak) | Where-Object { $_ -ne $PubKey }) }
+        $lines += $PubKey
+        [IO.File]::WriteAllLines($ak, [string[]]$lines)
+        & icacls.exe $ak /inheritance:r /grant:r '*S-1-5-32-544:F' '*S-1-5-18:F' | Out-Null
+        if ($LASTEXITCODE -ne 0) { Stop-WithError 'Не смог выставить права на файл ключей.' }
+        if (-not $S.sshPre) { Restart-Service -Name sshd }
+        Write-Info 'Готово: пароль никто не знает, войти можно только ключом Claude.'
+
+        # Брандмауэр: порт SSH открыт только для адресов Tailscale
+        Write-Step 'Брандмауэр'
+        Remove-NetFirewallRule -Name $FwRule -ErrorAction SilentlyContinue
+        New-NetFirewallRule -Name $FwRule -DisplayName 'ClaudeAccess SSH (только Tailscale, временно)' -Direction Inbound `
+            -Protocol TCP -LocalPort $port -RemoteAddress '100.64.0.0/10', 'fd7a:115c:a1e0::/48' -Action Allow -Profile Any | Out-Null
+        foreach ($r in @($S.sshFwNew)) { Disable-NetFirewallRule -Name $r -ErrorAction SilentlyContinue }
+        Write-Info "Порт $port открыт только для сети Tailscale."
+
+        # Tailscale
+        Write-Step 'Tailscale'
+        $arch = if ($env:PROCESSOR_ARCHITECTURE -eq 'ARM64') { 'arm64' } else { 'amd64' }
+        $msi = Join-Path $Dir "tailscale-setup-$arch.msi"
+        $S.tsInstalled = $true; Save-State
+        Write-Info 'Скачиваю установщик...'
+        try { Invoke-WebRequest -Uri "https://pkgs.tailscale.com/stable/tailscale-setup-latest-$arch.msi" -OutFile $msi -UseBasicParsing }
+        catch { Stop-WithError "Не смог скачать Tailscale: $($_.Exception.Message) Похоже, из этой сети он недоступен." }
+        Write-Info 'Устанавливаю...'
+        Install-Msi $msi 'Tailscale'
+        for ($i = 0; $i -lt 60; $i++) {
+            $ts = Get-Service -Name Tailscale -ErrorAction SilentlyContinue
+            if ($ts -and $ts.Status -eq 'Running' -and (Test-Path $TsExe)) { break }
+            Start-Sleep -Seconds 2
+        }
+        Write-Info 'Подключаюсь к сети Tailscale (до 2 минут)...'
+        & $TsExe up "--auth-key=$TsAuthKey" "--hostname=$TsName" --unattended --accept-dns=false --accept-routes=false --timeout=120s
+        if ($LASTEXITCODE -ne 0) { Stop-WithError 'Tailscale не смог подключиться. Похоже, из этой сети он не работает.' }
+        $tsIp = [string](& $TsExe ip -4 | Select-Object -First 1)
+        $tsDns = ''
+        try { $tsDns = ([string](& $TsExe status --json | ConvertFrom-Json).Self.DNSName).TrimEnd('.') } catch { }
+
+        if (-not (Get-NetTCPConnection -LocalPort $port -State Listen -ErrorAction SilentlyContinue)) {
+            Stop-WithError "OpenSSH не слушает порт $port."
+        }
+
+        $S.complete = $true; Save-State
+        Write-Info ''
+        Write-Info '=== Готово ===' 'Green'
+        Write-Info "Этот ПК в Tailscale: $TsName  $tsIp  $tsDns" 'Green'
+        Write-Info "Claude входит так:   ssh $UserName@$TsName  (только по ключу)" 'Green'
+        Write-Info "Всё удалится само:   $($deadline.ToString('dd.MM.yyyy HH:mm'))" 'Green'
+        Write-Info 'Удалить раньше:      Start-ScheduledTask ClaudeAccess-Cleanup' 'Green'
+        Write-Info 'Ещё 5 часов:         запусти ту же строку ещё раз' 'Green'
+        Write-Info 'Окно можно закрыть.' 'Green'
+    } catch {
+        Write-Host ''
+        Write-Host "ОШИБКА: $($_.Exception.Message)" -ForegroundColor Red
+        if ($rollback -and (Test-Path $RemovePath)) {
+            Copy-Item $LogFile (Join-Path $env:windir 'Temp\ClaudeAccess-setup.log') -Force -ErrorAction SilentlyContinue
+            Write-Host 'Откатываю всё, что успел поставить...' -ForegroundColor Yellow
+            & $PsExe -NoProfile -ExecutionPolicy Bypass -File $RemovePath
+            Write-Host 'Откат закончен: на ПК ничего не осталось.' -ForegroundColor Yellow
+        }
+        Write-Host 'Пришли Claude текст ошибки выше.' -ForegroundColor Yellow
+    }
+}
+
+Install-ClaudeAccess
