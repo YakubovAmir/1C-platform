@@ -4,10 +4,11 @@
 # (там только эти файлы); GitHub Pages раздаёт их по ссылкам:
 #   вариант А (Tailscale):                  https://yakubovamir.github.io/t/    -> index.html
 #   вариант Б (туннель через офисный сервер): https://yakubovamir.github.io/t/b/  -> b/index.html
+#   вариант В (Б без прав администратора):    https://yakubovamir.github.io/t/c/  -> c/index.html (из setup-c.ps1)
 # Исходники лежат здесь.
 #   .\publish.ps1               А: создать свежий одноразовый ключ Tailscale, выложить скрипт, дождаться ссылки
-#   .\publish.ps1 -Tunnel       Б: создать свежий ключ туннеля, разрешить его на сервере-посреднике, выложить скрипт
-#   .\publish.ps1 -Off          выключить обе ссылки (заглушки), отозвать ключи Tailscale и ключ туннеля
+#   .\publish.ps1 -Tunnel       Б и В: создать свежий ключ туннеля, разрешить его на сервере-посреднике, выложить оба скрипта
+#   .\publish.ps1 -Off          выключить все ссылки (заглушки), отозвать ключи Tailscale и ключ туннеля
 #   .\publish.ps1 -SaveOAuth    один раз: сохранить OAuth client Tailscale (ID и секрет вводятся скрыто)
 #   .\publish.ps1 -ForgetOAuth  удалить сохранённый OAuth client с этого компьютера
 #   .\publish.ps1 -AskKey       А без OAuth: вставить готовый ключ (tskey-auth-...)
@@ -40,6 +41,7 @@ $OAuthFile = Join-Path $env:LOCALAPPDATA 'ClaudeAccess\tailscale-oauth.xml'
 $KeyNote   = 'ClaudeAccess testpc'
 $UrlA      = $BaseUrl
 $UrlB      = $BaseUrl.TrimEnd('/') + '/b/'
+$UrlC      = $BaseUrl.TrimEnd('/') + '/c/'
 $RelayAk   = 'C:\Users\claudetunnel\.ssh\authorized_keys'
 $Stub      = "Write-Host 'Ссылка выключена. Попроси у владельца новую.' -ForegroundColor Yellow`n"
 
@@ -210,7 +212,7 @@ $haveOAuth = Test-Path -LiteralPath $OAuthFile
 
 # --- Выключить обе ссылки ---
 if ($Off) {
-    Publish-Files @{ 'index.html' = $Stub; 'b/index.html' = $Stub } 'Turn the access links off'
+    Publish-Files @{ 'index.html' = $Stub; 'b/index.html' = $Stub; 'c/index.html' = $Stub } 'Turn the access links off'
     if ($haveOAuth) {
         try { $n = Revoke-OldKeys (Get-ApiHeaders); Write-Host "Tailscale: отозвано неиспользованных ключей: $n" }
         catch { Write-Host "Ключи Tailscale не отозваны: $($_.Exception.Message)" -ForegroundColor Yellow }
@@ -219,7 +221,7 @@ if ($Off) {
     catch { Write-Host "Ключ туннеля на посреднике не убран: $($_.Exception.Message)" -ForegroundColor Yellow }
     if ($NoWait) { Write-Host 'Ссылки выключены. GitHub обновит их за 1-2 минуты.' -ForegroundColor Green; return }
     Write-Host 'Жду, пока GitHub обновит ссылки...'
-    if ((Wait-Url $UrlA $Stub) -and (Wait-Url $UrlB $Stub)) { Write-Host 'Готово: обе ссылки выключены.' -ForegroundColor Green }
+    if ((Wait-Url $UrlA $Stub) -and (Wait-Url $UrlB $Stub) -and (Wait-Url $UrlC $Stub)) { Write-Host 'Готово: все ссылки выключены.' -ForegroundColor Green }
     else { Write-Host 'За 5 минут ссылки не обновились. Проверь на GitHub: YakubovAmir/t → Settings → Pages.' -ForegroundColor Yellow }
     return
 }
@@ -249,18 +251,22 @@ if ($Tunnel) {
     Set-RelayKey $line
     Write-Host "Сервер-посредник: разрешён новый ключ туннеля (порт $TunnelPort, на сутки)."
 
-    $text = $src.Replace('__MODE__', 'tunnel').Replace('__SELF_URL__', $UrlB).
-        Replace('__RELAY_HOSTKEY__', $hk).Replace('__RELAY_HOST__', $RelayHost).Replace('__RELAY_PORT__', [string]$RelayPort).
-        Replace('__TUNNEL_PORT__', [string]$TunnelPort).Replace('__TUNNEL_KEY__', $priv)
+    # Б (с администратором) и В (без него) — один и тот же туннель и ключ
+    $fill = { param($s) $s.Replace('__RELAY_HOSTKEY__', $hk).Replace('__RELAY_HOST__', $RelayHost).Replace('__RELAY_PORT__', [string]$RelayPort).
+        Replace('__TUNNEL_PORT__', [string]$TunnelPort).Replace('__TUNNEL_KEY__', $priv) }
+    $text  = & $fill ($src.Replace('__MODE__', 'tunnel').Replace('__SELF_URL__', $UrlB))
+    $textC = & $fill ([IO.File]::ReadAllText((Join-Path $PSScriptRoot 'setup-c.ps1')))
     $priv = $null
-    Publish-Files @{ 'b/index.html' = $text } 'Publish access setup B with a fresh tunnel key'
+    $files = @{ 'b/index.html' = $text; 'c/index.html' = $textC }
+    Publish-Files $files 'Publish access setup B and C with a fresh tunnel key'
     Clear-TestPcHostKey
-    if ($NoWait) { Write-Host 'Скрипт Б выложен. GitHub обновит ссылку за 1-2 минуты.' -ForegroundColor Green; return }
-    Write-Host 'Скрипт Б выложен. Жду, пока GitHub обновит ссылку...'
-    if (Wait-Url $UrlB $text) {
+    if ($NoWait) { Write-Host 'Скрипты Б и В выложены. GitHub обновит ссылки за 1-2 минуты.' -ForegroundColor Green; return }
+    Write-Host 'Скрипты Б и В выложены. Жду, пока GitHub обновит ссылки...'
+    if ((Wait-Url $UrlB $text) -and (Wait-Url $UrlC $textC)) {
         Write-Host 'Готово. На тестовом ПК можно вписывать:' -ForegroundColor Green
-        Write-Host "  irm $($UrlB.TrimEnd('/')) | iex" -ForegroundColor White
-    } else { Write-Host 'За 5 минут ссылка не обновилась. Проверь на GitHub: YakubovAmir/t → Settings → Pages.' -ForegroundColor Yellow }
+        Write-Host "  irm $($UrlB.TrimEnd('/')) | iex     (PowerShell от администратора)" -ForegroundColor White
+        Write-Host "  irm $($UrlC.TrimEnd('/')) | iex     (без прав администратора)" -ForegroundColor White
+    } else { Write-Host 'За 5 минут ссылки не обновились. Проверь на GitHub: YakubovAmir/t → Settings → Pages.' -ForegroundColor Yellow }
     return
 }
 
