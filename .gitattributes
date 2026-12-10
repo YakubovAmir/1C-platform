@@ -1,0 +1,2 @@
+# Скрипты bash: только LF, иначе Git Bash падает на 
+*.sh text eol=lf
