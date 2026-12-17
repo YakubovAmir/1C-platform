@@ -215,6 +215,113 @@ function Get-ClaudeClipImage {
     try { ConvertTo-ClaudeImage $img } finally { $img.Dispose() }
 }
 
+# --- Экран и клавиатура: работают с любой виртуалкой, даже без общего буфера и без сети ---
+# /экран — снимок окна, которое будет впереди через N секунд (окно виртуалки видно на экране этого ПК).
+# /печать — набрать код из ответа в окно, которое будет впереди через N секунд, как с клавиатуры.
+#   Каждый символ набирается кодом Alt+ддд на цифровом блоке (кодовая страница 866), пробел, Tab и Enter —
+#   своими клавишами: так русские и латинские буквы не зависят от раскладки. «» и — заменяются на " и -.
+#   Набор останавливается, если впереди оказалось другое окно.
+function Initialize-ClaudeNative {
+    Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+    if ('ClaudeNative' -as [type]) { return }
+    Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+public static class ClaudeNative {
+    [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+    [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
+    [StructLayout(LayoutKind.Explicit)] struct UNION { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
+    [StructLayout(LayoutKind.Sequential)] struct INPUT { public uint type; public UNION u; }
+    public struct RECT { public int Left, Top, Right, Bottom; }
+    [DllImport("user32.dll")] static extern uint SendInput(uint n, INPUT[] inputs, int size);
+    [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
+    [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint p);
+    [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint p);
+    static readonly ushort[] NumScan = { 0x52, 0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49 };
+    public static string Stop = "";
+    static void Key(ushort vk, ushort scan, bool up, int delay) {
+        INPUT[] a = new INPUT[1];
+        a[0].type = 1; a[0].u.ki.wVk = vk; a[0].u.ki.wScan = scan; a[0].u.ki.dwFlags = up ? 2u : 0u;
+        SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));
+        if (delay > 0) Thread.Sleep(delay);
+    }
+    static void Press(ushort vk, ushort scan, int delay) { Key(vk, scan, false, delay); Key(vk, scan, true, delay); }
+    // Символы, которых нет в кодировке 866, — на похожие обычные
+    public static string Prepare(string text) {
+        StringBuilder sb = new StringBuilder(text.Length);
+        foreach (char c in text) {
+            switch (c) {
+                case '«': case '»': case '“': case '”': case '„': sb.Append('"'); break;
+                case '‘': case '’': sb.Append('\''); break;
+                case '—': case '–': case '−': sb.Append('-'); break;
+                case '…': sb.Append("..."); break;
+                case ' ': sb.Append(' '); break;
+                default: sb.Append(c); break;
+            }
+        }
+        return sb.ToString();
+    }
+    // Набирает текст в окно, которое сейчас впереди; delay — мс после каждого нажатия и отпускания.
+    // oem = true:  Alt+ддд, кодовая страница 866 — русские буквы при любой раскладке (проверено: РУС и ENG);
+    // oem = false: Alt+0ддд, кодовая страница 1251 — только при русской раскладке. Возвращает, сколько набрано.
+    public static int TypeText(string text, int delay, bool oem) {
+        Stop = "";
+        if (oem) text = Prepare(text);
+        IntPtr w = GetForegroundWindow();
+        Encoding enc = Encoding.GetEncoding(oem ? 866 : 1251, new EncoderReplacementFallback("?"), new DecoderReplacementFallback("?"));
+        int n = 0;
+        timeBeginPeriod(1);                      // иначе Sleep(1) длится 15 мс
+        try {
+            foreach (char c in text) {
+                if (GetForegroundWindow() != w) { Stop = "window"; return n; }
+                if (c == '\r') { n++; continue; }
+                if (c == '\n') Press(0x0D, 0x1C, delay);
+                else if (c == '\t') Press(0x09, 0x0F, delay);
+                else if (c == ' ') Press(0x20, 0x39, delay);
+                else {
+                    int b = enc.GetBytes(new char[] { c })[0];
+                    string code = oem ? b.ToString() : "0" + b.ToString("D3");
+                    Key(0x12, 0x38, false, delay);
+                    foreach (char d in code) { int i = d - '0'; Press((ushort)(0x60 + i), NumScan[i], delay); }
+                    Key(0x12, 0x38, true, delay);
+                }
+                n++;
+            }
+        } finally { timeEndPeriod(1); }
+        return n;
+    }
+    public static int TypeText(string text, int delay) { return TypeText(text, delay, true); }
+}
+'@
+    try { [void][ClaudeNative]::SetProcessDPIAware() } catch { }   # координаты окон — в настоящих точках экрана
+}
+function Wait-ClaudeCountdown([int]$Sec, [string]$What) {
+    Write-Host "Переключись в нужное окно: через $Sec с $What." -ForegroundColor Cyan
+    for ($s = $Sec; $s -gt 0; $s--) { Write-Host -NoNewline "$s.. "; Start-Sleep -Seconds 1 }
+    Write-Host ''
+}
+# Снимок окна, которое сейчас впереди (если впереди сам чат — весь главный экран)
+function Get-ClaudeScreenImage {
+    Initialize-ClaudeNative
+    $h = [ClaudeNative]::GetForegroundWindow()
+    $r = New-Object ClaudeNative+RECT
+    $rect = [Drawing.Rectangle]::Empty
+    if ($h -ne [IntPtr]::Zero -and $h -ne [ClaudeNative]::GetConsoleWindow() -and [ClaudeNative]::GetWindowRect($h, [ref]$r)) {
+        $rect = [Drawing.Rectangle]::Intersect([Drawing.Rectangle]::FromLTRB($r.Left, $r.Top, $r.Right, $r.Bottom),
+                                               [Windows.Forms.SystemInformation]::VirtualScreen)
+    }
+    if ($rect.Width -lt 50 -or $rect.Height -lt 50) { $rect = [Windows.Forms.Screen]::PrimaryScreen.Bounds }
+    $bmp = New-Object Drawing.Bitmap $rect.Width, $rect.Height
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    try { $g.CopyFromScreen($rect.Location, [Drawing.Point]::Empty, $rect.Size) } finally { $g.Dispose() }
+    try { ConvertTo-ClaudeImage $bmp } finally { $bmp.Dispose() }
+}
+
 # Один ответ Claude потоком: текст печатается по мере прихода. Esc — остановить ответ.
 # Возвращает @{ Text; In; Out; Cached; Stop } или бросает исключение.
 # В истории у вопроса со скриншотами есть images; в запрос идут только 8 последних скриншотов
@@ -387,6 +494,8 @@ function Start-ClaudeChat {
     Write-Host '         /forget — стереть с ПК ключ и переписку. Esc — остановить ответ.' -ForegroundColor Green
     Write-Host 'Скриншот: Win+Shift+S, выдели область, потом здесь /скрин (или /img) и Enter. Можно сразу с вопросом:' -ForegroundColor Green
     Write-Host '         /скрин что здесь не так?' -ForegroundColor Green
+    Write-Host 'Виртуалка без общего буфера: /экран 5 — через 5 с снимет окно, которое впереди (переключись в виртуалку);' -ForegroundColor Green
+    Write-Host '         /печать 5 — через 5 с наберёт код из ответа в окно впереди (лучше Блокнот в виртуалке).' -ForegroundColor Green
     Write-Host 'Окно «замерло» и в заголовке «Выделить»? Это щелчок мышью в окне: нажми Esc.' -ForegroundColor DarkGray
 
     $last = ''; $tIn = 0; $tOut = 0
@@ -432,8 +541,40 @@ function Start-ClaudeChat {
             } else { Write-Host "Сейчас: $model. Есть: $(($ids | Select-Object -First 8) -join ', ')" -ForegroundColor Cyan }
             continue
         }
+        # Набрать код из последнего ответа в другое окно (виртуалку), как с клавиатуры
+        if ($t -match '^[/.](печать|type)(\s+(\d{1,2}))?(\s+(медленно|быстро|slow|fast))?$') {
+            $sec = if ($Matches[3]) { [int]$Matches[3] } else { 5 }
+            $delay = switch -regex ([string]$Matches[5]) { '^(медленно|slow)$' { 5 } '^(быстро|fast)$' { 0 } default { 1 } }
+            $blocks = [regex]::Matches($last, '(?s)```[^\r\n]*\r?\n(.*?)```')
+            $text = if ($blocks.Count) { ($blocks | ForEach-Object { $_.Groups[1].Value.TrimEnd() }) -join "`n`n" } else { $last.Trim() }
+            if (-not $text) { Write-Host 'Ответа ещё нет: набирать нечего.' -ForegroundColor Yellow; continue }
+            try { Initialize-ClaudeNative } catch { Write-Host "Набор здесь не работает: $($_.Exception.Message)" -ForegroundColor Red; continue }
+            $what = if ($blocks.Count) { "код ($($blocks.Count) блок.)" } else { 'весь ответ' }
+            Write-Host "Наберу $what, символов: $($text.Length). Лучше в Блокнот; пока набираю — мышь и клавиатуру не трогать." -ForegroundColor Cyan
+            Wait-ClaudeCountdown $sec 'начну набирать'
+            $sw = [Diagnostics.Stopwatch]::StartNew()
+            $n = [ClaudeNative]::TypeText($text, $delay)
+            $sw.Stop(); try { [Console]::Beep(880, 200) } catch { }
+            if ([ClaudeNative]::Stop -eq 'window') {
+                Write-Host "Остановил: впереди оказалось другое окно. Набрано $n из $($text.Length) символов." -ForegroundColor Yellow
+            } else {
+                Write-Host ("Набрано {0} символов за {1:N0} с." -f $n, $sw.Elapsed.TotalSeconds) -ForegroundColor Green
+                Write-Host 'Потерялись буквы — /печать 5 медленно. Вместо букв цифры или стрелки — включи NumLock в том окне.' -ForegroundColor DarkGray
+            }
+            continue
+        }
+        # Снимок окна через N секунд (окно виртуалки на этом экране); можно сразу с вопросом
+        $img = $null
+        if ($t -match '(?s)^[/.](экран|shot)(\s+(\d{1,2}))?(\s+(.*))?$') {
+            $q = [string]$Matches[5]
+            $sec = if ($Matches[3]) { [int]$Matches[3] } else { 5 }
+            try { Initialize-ClaudeNative } catch { Write-Host "Снимок здесь не работает: $($_.Exception.Message)" -ForegroundColor Red; continue }
+            Wait-ClaudeCountdown $sec 'сниму это окно'
+            try { $img = Get-ClaudeScreenImage } catch { Write-Host "Снимок не вышел: $($_.Exception.Message)" -ForegroundColor Red; continue }
+            try { [Console]::Beep(880, 200) } catch { }
+        }
         # Скриншот из буфера обмена. «.скрин» — так выходит, если набрать /скрин в русской раскладке
-        if ($t -match '(?s)^[/.](скрин|скриншот|img|screen)(\s+(.*))?$') {
+        elseif ($t -match '(?s)^[/.](скрин|скриншот|img)(\s+(.*))?$') {
             $q = [string]$Matches[3]
             Write-Host 'Беру картинку из буфера обмена...' -ForegroundColor DarkGray
             $img = Get-ClaudeClipImage
@@ -441,6 +582,8 @@ function Start-ClaudeChat {
                 Write-Host 'В буфере обмена нет картинки. Сделай снимок: Win+Shift+S, выдели область — и снова /скрин.' -ForegroundColor Yellow
                 continue
             }
+        }
+        if ($img) {
             [void]$pending.Add($img)
             Write-Host ("Скриншот прикреплён ({0}x{1}). Скриншотов к вопросу: {2}." -f $img.W, $img.H, $pending.Count) -ForegroundColor Cyan
             if (-not $q.Trim()) {
@@ -449,7 +592,7 @@ function Start-ClaudeChat {
             }
             $t = $q.Trim()
         }
-        if ($t -match '^/') { Write-Host 'Команды: /скрин /code /copy /new /model /exit /forget' -ForegroundColor Yellow; continue }
+        if ($t -match '^/') { Write-Host 'Команды: /скрин /экран /печать /code /copy /new /model /exit /forget' -ForegroundColor Yellow; continue }
 
         if ($t -eq '<<') {
             $parts = New-Object Collections.Generic.List[string]
