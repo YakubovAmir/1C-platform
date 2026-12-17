@@ -111,7 +111,11 @@ function Save-ClaudeChat([string]$Dir, [string]$Model, $History) {
     if (-not $History -or $History.Count -eq 0) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue; return }
     New-Item -ItemType Directory -Path $Dir -Force | Out-Null
     $o = @{ model = $Model; saved = (Get-Date).ToString('dd.MM.yyyy HH:mm')
-            messages = @($History | ForEach-Object { @{ role = [string]$_.role; content = [string]$_.content } }) }
+            messages = @($History | ForEach-Object {
+                # Скриншоты в файл не пишем (большие); Claude после перезапуска увидит пометку вместо них
+                $c = [string]$_.content
+                if ($_.images) { $c = "[к этому вопросу были скриншоты ($(@($_.images).Count)), после перезапуска чата их нет]`n" + $c }
+                @{ role = [string]$_.role; content = $c } }) }
     [IO.File]::WriteAllText($f, ($o | ConvertTo-Json -Depth 5 -Compress), (New-Object Text.UTF8Encoding $false))
 }
 function Read-ClaudeChat([string]$Dir) {
@@ -170,16 +174,71 @@ function Unprotect-ClaudeVault([string]$Vault, [Security.SecureString]$Password)
     $s.MakeReadOnly(); $s
 }
 
+# --- Скриншоты: картинка из буфера обмена (Win+Shift+S, PrtScn) или скопированный в Проводнике файл ---
+# Уменьшаем до 1568 точек по длинной стороне (больше Claude всё равно не смотрит): PNG, а если вышло больше
+# 1 МБ — JPEG. Возвращает @{ Type; Data (base64); W; H } или $null, если картинки в буфере нет.
+function ConvertTo-ClaudeImage($Img, [int]$MaxSide = 1568) {
+    $w = $Img.Width; $h = $Img.Height
+    $s = [Math]::Min(1.0, $MaxSide / [double][Math]::Max($w, $h))
+    $nw = [Math]::Max(1, [int][Math]::Round($w * $s)); $nh = [Math]::Max(1, [int][Math]::Round($h * $s))
+    $bmp = New-Object Drawing.Bitmap $nw, $nh
+    $g = [Drawing.Graphics]::FromImage($bmp)
+    try {
+        $g.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::HighQualityBicubic
+        $g.Clear([Drawing.Color]::White)                  # прозрачный фон -> белый
+        $g.DrawImage($Img, 0, 0, $nw, $nh)
+    } finally { $g.Dispose() }
+    $ms = New-Object IO.MemoryStream
+    try {
+        $bmp.Save($ms, [Drawing.Imaging.ImageFormat]::Png); $type = 'image/png'
+        if ($ms.Length -gt 1MB) {
+            $ms.SetLength(0)
+            $jpg = [Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
+            $ep = New-Object Drawing.Imaging.EncoderParameters 1
+            $ep.Param[0] = New-Object Drawing.Imaging.EncoderParameter ([Drawing.Imaging.Encoder]::Quality, [long]90)
+            $bmp.Save($ms, $jpg, $ep); $type = 'image/jpeg'
+        }
+        @{ Type = $type; Data = [Convert]::ToBase64String($ms.ToArray()); W = $nw; H = $nh }
+    } finally { $ms.Dispose(); $bmp.Dispose() }
+}
+function Get-ClaudeClipImage {
+    Add-Type -AssemblyName System.Drawing, System.Windows.Forms
+    $img = $null
+    try { $img = Get-Clipboard -Format Image } catch { }
+    if (-not $img) {
+        try {
+            $f = @(Get-Clipboard -Format FileDropList) | Where-Object { $_.Extension -match '^\.(png|jpe?g|bmp|gif)$' } | Select-Object -First 1
+            if ($f) { $img = [Drawing.Image]::FromFile($f.FullName) }
+        } catch { }
+    }
+    if (-not $img) { return $null }
+    try { ConvertTo-ClaudeImage $img } finally { $img.Dispose() }
+}
+
 # Один ответ Claude потоком: текст печатается по мере прихода. Esc — остановить ответ.
 # Возвращает @{ Text; In; Out; Cached; Stop } или бросает исключение.
-function Invoke-ClaudeStream([string]$Api, [Security.SecureString]$Key, [string]$Model, [object[]]$History, [int]$MaxTokens = 16000) {
+# В истории у вопроса со скриншотами есть images; в запрос идут только 8 последних скриншотов
+# (каждый оплачивается заново с каждым вопросом, и у запроса есть предел размера).
+function Invoke-ClaudeStream([string]$Api, [Security.SecureString]$Key, [string]$Model, [object[]]$History, [int]$MaxTokens = 16000, [int]$MaxImages = 8) {
+    $total = 0; foreach ($m in $History) { if ($m.images) { $total += @($m.images).Count } }
+    $skip = [Math]::Max(0, $total - $MaxImages)
     # Последнее сообщение помечаем для кэша: в длинной переписке старое не оплачивается заново по полной цене
     $msgs = @()
     for ($i = 0; $i -lt $History.Count; $i++) {
         $m = $History[$i]
-        $block = @{ type = 'text'; text = [string]$m.content }
+        $blocks = @(); $gone = 0
+        if ($m.images) {
+            foreach ($im in @($m.images)) {
+                if ($skip -gt 0) { $skip--; $gone++; continue }
+                $blocks += , @{ type = 'image'; source = @{ type = 'base64'; media_type = $im.Type; data = $im.Data } }
+            }
+        }
+        $text = [string]$m.content
+        if ($gone) { $text = "[здесь были скриншоты ($gone), они уже не показываются]`n" + $text }
+        $block = @{ type = 'text'; text = $text }
         if ($i -eq $History.Count - 1) { $block.cache_control = @{ type = 'ephemeral' } }
-        $msgs += , @{ role = $m.role; content = @($block) }
+        $blocks += , $block
+        $msgs += , @{ role = $m.role; content = $blocks }
     }
     $body = @{ model = $Model; max_tokens = $MaxTokens; stream = $true; system = $ClaudeChatSystem; messages = $msgs } |
         ConvertTo-Json -Depth 10 -Compress
@@ -326,9 +385,12 @@ function Start-ClaudeChat {
     Write-Host 'Команды: /code — скопировать код из ответа, /copy — весь ответ, /new — новый разговор,' -ForegroundColor Green
     Write-Host '         /model sonnet|opus|haiku — сменить модель, /exit — выйти,' -ForegroundColor Green
     Write-Host '         /forget — стереть с ПК ключ и переписку. Esc — остановить ответ.' -ForegroundColor Green
+    Write-Host 'Скриншот: Win+Shift+S, выдели область, потом здесь /скрин (или /img) и Enter. Можно сразу с вопросом:' -ForegroundColor Green
+    Write-Host '         /скрин что здесь не так?' -ForegroundColor Green
     Write-Host 'Окно «замерло» и в заголовке «Выделить»? Это щелчок мышью в окне: нажми Esc.' -ForegroundColor DarkGray
 
     $last = ''; $tIn = 0; $tOut = 0
+    $pending = New-Object Collections.ArrayList      # скриншоты, которые уйдут со следующим вопросом
     for ($i = $history.Count - 1; $i -ge 0; $i--) { if ($history[$i].role -eq 'assistant') { $last = $history[$i].content; break } }
     while ($true) {
         Write-Host ''
@@ -346,7 +408,7 @@ function Start-ClaudeChat {
             return
         }
         if ($t -eq '/new') {
-            $history.Clear(); $last = ''; Save-ClaudeChat $Dir $model $history
+            $history.Clear(); $pending.Clear(); $last = ''; Save-ClaudeChat $Dir $model $history
             Write-Host 'Начали заново: Claude больше не помнит прошлую переписку.' -ForegroundColor Cyan; continue
         }
         if ($t -eq '/copy') {
@@ -370,7 +432,24 @@ function Start-ClaudeChat {
             } else { Write-Host "Сейчас: $model. Есть: $(($ids | Select-Object -First 8) -join ', ')" -ForegroundColor Cyan }
             continue
         }
-        if ($t -match '^/') { Write-Host 'Команды: /code /copy /new /model /exit /forget' -ForegroundColor Yellow; continue }
+        # Скриншот из буфера обмена. «.скрин» — так выходит, если набрать /скрин в русской раскладке
+        if ($t -match '(?s)^[/.](скрин|скриншот|img|screen)(\s+(.*))?$') {
+            $q = [string]$Matches[3]
+            Write-Host 'Беру картинку из буфера обмена...' -ForegroundColor DarkGray
+            $img = Get-ClaudeClipImage
+            if (-not $img) {
+                Write-Host 'В буфере обмена нет картинки. Сделай снимок: Win+Shift+S, выдели область — и снова /скрин.' -ForegroundColor Yellow
+                continue
+            }
+            [void]$pending.Add($img)
+            Write-Host ("Скриншот прикреплён ({0}x{1}). Скриншотов к вопросу: {2}." -f $img.W, $img.H, $pending.Count) -ForegroundColor Cyan
+            if (-not $q.Trim()) {
+                Write-Host 'Теперь напиши вопрос: скриншот уйдёт вместе с ним. Ещё снимок — Win+Shift+S и снова /скрин.' -ForegroundColor Cyan
+                continue
+            }
+            $t = $q.Trim()
+        }
+        if ($t -match '^/') { Write-Host 'Команды: /скрин /code /copy /new /model /exit /forget' -ForegroundColor Yellow; continue }
 
         if ($t -eq '<<') {
             $parts = New-Object Collections.Generic.List[string]
@@ -379,7 +458,9 @@ function Start-ClaudeChat {
             if (-not $t) { continue }
         }
 
-        [void]$history.Add(@{ role = 'user'; content = $t })
+        $msg = @{ role = 'user'; content = $t }
+        if ($pending.Count) { $msg.images = @($pending.ToArray()); $pending.Clear() }
+        [void]$history.Add($msg)
         Write-Host ''
         Write-Host 'Claude: ' -ForegroundColor Magenta -NoNewline
         try {
@@ -389,13 +470,20 @@ function Start-ClaudeChat {
             if ($r.Text) {
                 [void]$history.Add(@{ role = 'assistant'; content = $r.Text }); $last = $r.Text
                 Save-ClaudeChat $Dir $model $history
-            } else { $history.RemoveAt($history.Count - 1) }
+            } else {
+                $history.RemoveAt($history.Count - 1)
+                if ($msg.images) { foreach ($im in $msg.images) { [void]$pending.Add($im) } }
+            }
             $tIn += $r.In + $r.Cached; $tOut += $r.Out
             Write-Host ("[токены: вход {0} (из кэша {1}), ответ {2}; за окно всего {3} / {4}]" -f ($r.In + $r.Cached), $r.Cached, $r.Out, $tIn, $tOut) -ForegroundColor DarkGray
         } catch {
             $history.RemoveAt($history.Count - 1)
             Write-Host ''
             Write-Host (Get-ClaudeError $_ $Api) -ForegroundColor Red
+            if ($msg.images) {
+                foreach ($im in $msg.images) { [void]$pending.Add($im) }
+                Write-Host 'Скриншоты остались прикреплены: повтори вопрос.' -ForegroundColor Yellow
+            }
         }
     }
     Write-Host 'Чат закрыт. Ключ и переписка остались на этом ПК: в следующий раз — только строка. Стереть: /forget' -ForegroundColor Green
