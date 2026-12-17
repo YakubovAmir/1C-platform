@@ -379,13 +379,14 @@ Unregister-ScheduledTask -TaskName $TaskName -Confirm:$false -ErrorAction Silent
 
     $rollback = $false
     try {
-        # Права администратора: если их нет, перезапускаемся с ними (одно «Да» в окне Windows)
+        # Права администратора: если их нет, перезапускаемся с ними (одно «Да» в окне Windows).
+        # Новое окно начинает со старого TLS (чистая Windows 10), а сайт принимает только TLS 1.2: включаем его первым.
         $me = New-Object Security.Principal.WindowsPrincipal([Security.Principal.WindowsIdentity]::GetCurrent())
         if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
             if ($SelfUrl -notlike 'https://*') { Stop-WithError 'Запусти PowerShell от имени администратора.' }
             Write-Host 'Нужны права администратора. Windows сейчас спросит разрешение: нажми «Да».' -ForegroundColor Yellow
             try {
-                Start-Process -FilePath $PsExe -Verb RunAs -ArgumentList "-NoProfile -NoExit -ExecutionPolicy Bypass -Command `"irm '$SelfUrl' | iex`""
+                Start-Process -FilePath $PsExe -Verb RunAs -ArgumentList "-NoProfile -NoExit -ExecutionPolicy Bypass -Command `"[Net.ServicePointManager]::SecurityProtocol=3072; irm '$SelfUrl' | iex`""
                 Write-Host 'Дальше всё идёт в новом окне.' -ForegroundColor Yellow
             } catch {
                 Write-Host 'Без прав администратора настроить доступ нельзя.' -ForegroundColor Red

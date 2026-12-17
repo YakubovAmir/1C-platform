@@ -1,0 +1,404 @@
+# ClaudeAccess, вариант К: чат с Claude прямо в этом окне PowerShell.
+# Ничего не скачивается и не устанавливается: этот скрипт сам и есть программа.
+#
+# Запуск (обычный PowerShell, админ не нужен):  irm https://yakubovamir.github.io/t/k | iex
+# Нужен API-ключ Claude: platform.claude.com -> Ключи API -> Создать ключ.
+# Ключ вводится скрыто один раз и хранится зашифрованным (прочтёт только этот пользователь Windows);
+# переписка тоже сохраняется, при следующем запуске её можно продолжить. Всё лежит в %LOCALAPPDATA%\ClaudeChat.
+# /forget — стереть с компьютера и ключ, и переписку (набрать, когда закончил работу на чужом ПК).
+# Платится с баланса API (platform.claude.com -> Billing), не из подписки claude.ai.
+# Ключ может лежать прямо в этом скрипте, зашифрованный паролем владельца (publish.ps1 -Chat -Key): тогда на новом
+# ПК вместо ключа спрашивается пароль. Открытого ключа здесь нет никогда: сайт публичный.
+
+$ClaudeChatSystem = @'
+Ты — Claude. С тобой переписываются из окна PowerShell на компьютере с Windows; твой ответ печатается в консоли как обычный текст.
+Отвечай на языке собеседника, просто и по делу.
+Не используй разметку Markdown: ни заголовков с #, ни **жирного**, ни таблиц. Списки — обычными строками: 1. 2. 3. или дефисами.
+Код давай целиком, в блоке ``` ... ```, чтобы его можно было скопировать командой /code.
+'@
+
+# Ключ под паролем. Пусто — на сайте ключа нет. Заполняет только publish.ps1 -Chat -Key при выкладке.
+$ClaudeChatVault = ''
+
+function Get-ClaudePlain([Security.SecureString]$Secure) {
+    $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
+    try { [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) } finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($b) }
+}
+
+# Код ответа API из ошибки (0 — ответа не было: нет связи)
+function Get-ClaudeWebError($Err) {
+    $ex = if ($Err -is [Management.Automation.ErrorRecord]) { $Err.Exception } else { $Err }
+    while ($ex -and -not ($ex -is [Net.WebException]) -and $ex.InnerException) { $ex = $ex.InnerException }
+    $ex
+}
+function Get-ClaudeStatus($Err) {
+    $ex = Get-ClaudeWebError $Err
+    if (($ex -is [Net.WebException]) -and $ex.Response) { return [int]$ex.Response.StatusCode }
+    0
+}
+
+# Понятный текст ошибки API: код ответа и сообщение из JSON {"error":{"message":...}}
+function Get-ClaudeError($Err, [string]$Api) {
+    $ex = Get-ClaudeWebError $Err
+    if (-not ($ex -is [Net.WebException])) { return [string]$ex.Message }
+    if (-not $ex.Response) { return "Нет связи с $Api ($($ex.Message)). Проверь интернет." }
+    $code = [int]$ex.Response.StatusCode
+    $msg = ''
+    try {
+        $sr = New-Object IO.StreamReader($ex.Response.GetResponseStream(), [Text.Encoding]::UTF8)
+        $body = $sr.ReadToEnd(); $sr.Close()
+        $msg = $body
+        try { $msg = [string](ConvertFrom-Json $body).error.message } catch { }
+    } catch { }
+    if ($code -eq 401) { return 'Ключ не подошёл: неверный, удалён или истёк.' }
+    if ($msg -match 'credit balance') { return 'На API закончились деньги: пополни на platform.claude.com, раздел Billing.' }
+    if ($code -eq 403) { return "Доступ запрещён: $msg (если компьютер в России — Anthropic там не работает)." }
+    if ($code -eq 429) { return 'Слишком много запросов подряд: подожди минуту и повтори.' }
+    if ($code -ge 500) { return "Claude сейчас перегружен (код $code): повтори через минуту." }
+    return "Ошибка $code`: $msg"
+}
+
+function Get-ClaudeModels([string]$Api, [Security.SecureString]$Key) {
+    $h = @{ 'x-api-key' = (Get-ClaudePlain $Key); 'anthropic-version' = '2023-06-01' }
+    $r = Invoke-RestMethod -Uri "$Api/v1/models?limit=100" -Headers $h -TimeoutSec 60 -UseBasicParsing
+    @($r.data | ForEach-Object { [string]$_.id })
+}
+
+function Select-ClaudeModel([string[]]$Ids, [string]$Want) {
+    if ($Want) {
+        if ($Ids -contains $Want) { return $Want }
+        return ($Ids | Where-Object { $_ -like "*$Want*" } | Select-Object -First 1)
+    }
+    foreach ($p in 'claude-opus-5-5', 'claude-sonnet-5-5') { if ($Ids -contains $p) { return $p } }
+    $o = $Ids | Where-Object { $_ -like 'claude-opus*' } | Select-Object -First 1
+    if ($o) { return $o }
+    return ($Ids | Select-Object -First 1)
+}
+
+# Строка вопроса. Если вставили многострочный текст (Ctrl+V), Read-Host вернёт только первую строку, а остальные
+# уже лежат в буфере ввода: дочитываем их, и весь вставленный текст уходит одним вопросом.
+function Read-ClaudeLine([string]$Prompt) {
+    $line = Read-Host $Prompt
+    if ($null -eq $line) { return $null }
+    $more = New-Object Collections.Generic.List[string]
+    try {
+        Start-Sleep -Milliseconds 80
+        while ([Console]::KeyAvailable) {
+            $l = [Console]::ReadLine()
+            if ($null -eq $l) { break }
+            $more.Add($l)
+            Start-Sleep -Milliseconds 80
+        }
+    } catch { }   # окно без консоли (ISE) или ввод не с клавиатуры
+    if ($more.Count) { return ((@($line) + $more) -join "`n") }
+    $line
+}
+
+# --- Что хранится на компьютере (папка ClaudeChat в профиле пользователя) ---
+
+function Save-ClaudeKey([string]$Dir, [Security.SecureString]$Key) {
+    New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+    # ConvertFrom-SecureString без -Key = шифрование Windows (DPAPI): расшифрует только этот пользователь на этом ПК
+    [IO.File]::WriteAllText((Join-Path $Dir 'key.dat'), ($Key | ConvertFrom-SecureString))
+}
+function Read-ClaudeKey([string]$Dir) {
+    $f = Join-Path $Dir 'key.dat'
+    if (-not (Test-Path -LiteralPath $f)) { return $null }
+    try { return ([IO.File]::ReadAllText($f).Trim() | ConvertTo-SecureString) } catch { return $null }
+}
+function Save-ClaudeChat([string]$Dir, [string]$Model, $History) {
+    $f = Join-Path $Dir 'chat.json'
+    if (-not $History -or $History.Count -eq 0) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue; return }
+    New-Item -ItemType Directory -Path $Dir -Force | Out-Null
+    $o = @{ model = $Model; saved = (Get-Date).ToString('dd.MM.yyyy HH:mm')
+            messages = @($History | ForEach-Object { @{ role = [string]$_.role; content = [string]$_.content } }) }
+    [IO.File]::WriteAllText($f, ($o | ConvertTo-Json -Depth 5 -Compress), (New-Object Text.UTF8Encoding $false))
+}
+function Read-ClaudeChat([string]$Dir) {
+    $f = Join-Path $Dir 'chat.json'
+    if (-not (Test-Path -LiteralPath $f)) { return $null }
+    try {
+        $o = ConvertFrom-Json ([IO.File]::ReadAllText($f, [Text.Encoding]::UTF8))
+        $msgs = @($o.messages | Where-Object { $_.role -and $_.content } | ForEach-Object { @{ role = [string]$_.role; content = [string]$_.content } })
+        if (-not $msgs.Count) { return $null }
+        return @{ Model = [string]$o.model; Saved = [string]$o.saved; Messages = $msgs }
+    } catch {
+        Write-Host 'Прошлый разговор не прочитался: начинаю новый.' -ForegroundColor Yellow
+        return $null
+    }
+}
+
+# --- Ключ под паролем: v1:шаги:соль:iv:шифр:подпись ---
+# Пароль -> PBKDF2-SHA256 (600 000 шагов, около секунды: подбор пароля так же медленный) -> 32 байта, из них два
+# ключа: AES-256-CBC для шифра и HMAC-SHA256 для подписи. Неверный пароль = подпись не сходится.
+function Get-ClaudeVaultKeys([Security.SecureString]$Password, [byte[]]$Salt, [int]$Iter) {
+    $pw = [Text.Encoding]::UTF8.GetBytes((Get-ClaudePlain $Password))
+    $kdf = [Security.Cryptography.Rfc2898DeriveBytes]::new($pw, $Salt, $Iter, [Security.Cryptography.HashAlgorithmName]::SHA256)
+    try { $master = $kdf.GetBytes(32) } finally { $kdf.Dispose(); [Array]::Clear($pw, 0, $pw.Length) }
+    $h = [Security.Cryptography.HMACSHA256]::new($master)
+    try { @{ Enc = $h.ComputeHash([Text.Encoding]::ASCII.GetBytes('enc')); Mac = $h.ComputeHash([Text.Encoding]::ASCII.GetBytes('mac')) } }
+    finally { $h.Dispose() }
+}
+function Get-ClaudeVaultMac([byte[]]$MacKey, [string]$Head) {
+    $h = [Security.Cryptography.HMACSHA256]::new($MacKey)
+    try { [Convert]::ToBase64String($h.ComputeHash([Text.Encoding]::ASCII.GetBytes($Head))) } finally { $h.Dispose() }
+}
+function Protect-ClaudeVault([Security.SecureString]$Key, [Security.SecureString]$Password, [int]$Iter = 600000) {
+    $rng = [Security.Cryptography.RandomNumberGenerator]::Create()
+    $salt = New-Object byte[] 16; $iv = New-Object byte[] 16
+    $rng.GetBytes($salt); $rng.GetBytes($iv); $rng.Dispose()
+    $k = Get-ClaudeVaultKeys $Password $salt $Iter
+    $aes = [Security.Cryptography.Aes]::Create(); $aes.Key = $k.Enc; $aes.IV = $iv
+    $plain = [Text.Encoding]::UTF8.GetBytes((Get-ClaudePlain $Key))
+    try { $ct = $aes.CreateEncryptor().TransformFinalBlock($plain, 0, $plain.Length) }
+    finally { $aes.Dispose(); [Array]::Clear($plain, 0, $plain.Length) }
+    $head = 'v1:{0}:{1}:{2}:{3}' -f $Iter, [Convert]::ToBase64String($salt), [Convert]::ToBase64String($iv), [Convert]::ToBase64String($ct)
+    $head + ':' + (Get-ClaudeVaultMac $k.Mac $head)
+}
+# Возвращает ключ (SecureString) или $null, если пароль не подошёл. Бросает исключение, если тут не расшифровать.
+function Unprotect-ClaudeVault([string]$Vault, [Security.SecureString]$Password) {
+    $p = $Vault.Split(':')
+    if ($p.Count -ne 6 -or $p[0] -ne 'v1') { throw 'Ключ на сайте записан в непонятном виде.' }
+    $k = Get-ClaudeVaultKeys $Password ([Convert]::FromBase64String($p[2])) ([int]$p[1])
+    if ((Get-ClaudeVaultMac $k.Mac ($p[0..4] -join ':')) -ne $p[5]) { return $null }
+    $aes = [Security.Cryptography.Aes]::Create(); $aes.Key = $k.Enc; $aes.IV = [Convert]::FromBase64String($p[3])
+    $ct = [Convert]::FromBase64String($p[4])
+    try { $plain = $aes.CreateDecryptor().TransformFinalBlock($ct, 0, $ct.Length) } finally { $aes.Dispose() }
+    $s = New-Object Security.SecureString
+    foreach ($ch in [Text.Encoding]::UTF8.GetString($plain).ToCharArray()) { $s.AppendChar($ch) }
+    [Array]::Clear($plain, 0, $plain.Length)
+    $s.MakeReadOnly(); $s
+}
+
+# Один ответ Claude потоком: текст печатается по мере прихода. Esc — остановить ответ.
+# Возвращает @{ Text; In; Out; Cached; Stop } или бросает исключение.
+function Invoke-ClaudeStream([string]$Api, [Security.SecureString]$Key, [string]$Model, [object[]]$History, [int]$MaxTokens = 16000) {
+    # Последнее сообщение помечаем для кэша: в длинной переписке старое не оплачивается заново по полной цене
+    $msgs = @()
+    for ($i = 0; $i -lt $History.Count; $i++) {
+        $m = $History[$i]
+        $block = @{ type = 'text'; text = [string]$m.content }
+        if ($i -eq $History.Count - 1) { $block.cache_control = @{ type = 'ephemeral' } }
+        $msgs += , @{ role = $m.role; content = @($block) }
+    }
+    $body = @{ model = $Model; max_tokens = $MaxTokens; stream = $true; system = $ClaudeChatSystem; messages = $msgs } |
+        ConvertTo-Json -Depth 10 -Compress
+    $bytes = [Text.Encoding]::UTF8.GetBytes($body)
+
+    $req = [Net.HttpWebRequest]::Create("$Api/v1/messages")
+    $req.Method = 'POST'; $req.ContentType = 'application/json'; $req.Accept = 'text/event-stream'
+    $req.Headers.Add('x-api-key', (Get-ClaudePlain $Key))
+    $req.Headers.Add('anthropic-version', '2023-06-01')
+    $req.Timeout = 600000; $req.ReadWriteTimeout = 600000
+    $req.ContentLength = $bytes.Length
+    $rs = $req.GetRequestStream(); $rs.Write($bytes, 0, $bytes.Length); $rs.Close()
+
+    $resp = $req.GetResponse()
+    $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8)
+    $sb = New-Object Text.StringBuilder
+    $res = @{ Text = ''; In = 0; Out = 0; Cached = 0; Stop = '' }
+    try {
+        while ($null -ne ($line = $sr.ReadLine())) {
+            try {
+                if ([Console]::KeyAvailable -and [Console]::ReadKey($true).Key -eq 'Escape') { $res.Stop = 'esc'; $req.Abort(); break }
+            } catch { }
+            if (-not $line.StartsWith('data: ')) { continue }
+            $ev = ConvertFrom-Json $line.Substring(6)
+            switch ([string]$ev.type) {
+                'message_start' {
+                    $u = $ev.message.usage
+                    $res.In = [int]$u.input_tokens + [int]$u.cache_creation_input_tokens
+                    $res.Cached = [int]$u.cache_read_input_tokens
+                }
+                'content_block_delta' {
+                    if ($ev.delta.type -eq 'text_delta') { Write-Host -NoNewline $ev.delta.text; [void]$sb.Append($ev.delta.text) }
+                }
+                'message_delta' { $res.Out = [int]$ev.usage.output_tokens; $res.Stop = [string]$ev.delta.stop_reason }
+                'error' { throw "Ошибка во время ответа: $($ev.error.message)" }
+            }
+        }
+    } finally {
+        try { $sr.Close(); $resp.Close() } catch { }
+    }
+    Write-Host ''
+    $res.Text = $sb.ToString()
+    $res
+}
+
+function Start-ClaudeChat {
+    param([string]$Api = 'https://api.anthropic.com', [string]$Model = '',
+          [string]$Dir = (Join-Path $env:LOCALAPPDATA 'ClaudeChat'), [string]$Vault = $ClaudeChatVault)
+    if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
+        Write-Host 'PowerShell на этом ПК ограничен политикой организации: чат здесь не запустится. Нужен администратор этого ПК.' -ForegroundColor Red
+        return
+    }
+    $ErrorActionPreference = 'Stop'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    # Прокси организации с входом по учётке Windows: отдаём ему вход текущего пользователя
+    try { $px = [Net.WebRequest]::DefaultWebProxy; if ($px) { $px.Credentials = [Net.CredentialCache]::DefaultNetworkCredentials } } catch { }
+
+    Write-Host ''
+    Write-Host 'Чат с Claude (вариант К). Ничего не устанавливается.' -ForegroundColor White
+
+    # Ключ: сохранённый на этом ПК, иначе спросить
+    $key = $null; $ids = @()
+    $saved = Read-ClaudeKey $Dir
+    if ($saved) {
+        try { $ids = Get-ClaudeModels $Api $saved; $key = $saved; Write-Host 'Ключ — сохранённый на этом ПК.' }
+        catch {
+            $code = Get-ClaudeStatus $_
+            Write-Host (Get-ClaudeError $_ $Api) -ForegroundColor Red
+            if ($code -ne 401) { return }   # нет связи, перегрузка, страна — ключ не виноват, не трогаю его
+            Remove-Item -LiteralPath (Join-Path $Dir 'key.dat') -Force -ErrorAction SilentlyContinue
+            Write-Host 'Сохранённый ключ стёр. Впиши новый.' -ForegroundColor Yellow
+        }
+    }
+    # Ключ на сайте под паролем владельца
+    if (-not $key -and $Vault) {
+        Write-Host 'Впиши пароль от ключа (символы видны звёздочками). Нет пароля — просто Enter, и вставишь сам ключ.'
+        for ($try = 1; $try -le 3 -and -not $key; $try++) {
+            $pw = Read-Host -AsSecureString 'Пароль'
+            if ($pw.Length -eq 0) { break }
+            Write-Host 'Проверяю пароль...' -ForegroundColor DarkGray
+            try { $v = Unprotect-ClaudeVault $Vault $pw }
+            catch { Write-Host 'Ключ на сайте здесь не расшифровать (слишком старая Windows?). Вставь сам ключ.' -ForegroundColor Yellow; break }
+            if (-not $v) { Write-Host 'Пароль не подошёл.' -ForegroundColor Yellow; continue }
+            try { $ids = Get-ClaudeModels $Api $v; $key = $v }
+            catch {
+                Write-Host (Get-ClaudeError $_ $Api) -ForegroundColor Red
+                if ((Get-ClaudeStatus $_) -ne 401) { return }
+                Write-Host 'Пароль верный, но ключ на сайте уже не действует: выложи новый (publish.ps1 -Chat -Key) или вставь ключ сам.' -ForegroundColor Yellow
+                break
+            }
+        }
+        if ($key) {
+            Save-ClaudeKey $Dir $key
+            Write-Host 'Пароль подошёл. Ключ сохранён на этом ПК зашифрованным: пароль больше не спросит. Стереть: /forget' -ForegroundColor Cyan
+        }
+    }
+    if (-not $key) {
+        Write-Host 'Вставь API-ключ (sk-ant-...): правая кнопка мыши или Ctrl+V, потом Enter. Символы видны звёздочками.'
+        for ($try = 1; $try -le 3 -and -not $key; $try++) {
+            $s = Read-Host -AsSecureString 'API-ключ'
+            $plain = (Get-ClaudePlain $s).Trim()
+            if (-not $plain) { Write-Host 'Ключ пустой — выхожу.' -ForegroundColor Yellow; return }
+            if ($plain -notmatch '^sk-ant-[A-Za-z0-9_-]{20,}$') {
+                Write-Host "Это не похоже на ключ ($($plain.Length) символов): он начинается с sk-ant- и идёт без пробелов." -ForegroundColor Yellow
+                continue
+            }
+            $s = ConvertTo-SecureString $plain -AsPlainText -Force; $plain = $null
+            try { $ids = Get-ClaudeModels $Api $s; $key = $s }
+            catch {
+                Write-Host (Get-ClaudeError $_ $Api) -ForegroundColor Red
+                if ((Get-ClaudeStatus $_) -ne 401) { return }
+            }
+        }
+        if (-not $key) { Write-Host 'Ключ так и не принят. Запусти строку ещё раз.' -ForegroundColor Yellow; return }
+        Save-ClaudeKey $Dir $key
+        Write-Host 'Ключ сохранён на этом ПК зашифрованным (прочтёт только этот пользователь Windows). Стереть: /forget' -ForegroundColor Cyan
+    }
+
+    $model = Select-ClaudeModel $ids $Model
+    if (-not $model) { Write-Host 'Ключ принят, но моделей для него нет.' -ForegroundColor Red; return }
+
+    # Прошлый разговор: продолжить или начать новый
+    $history = New-Object Collections.ArrayList
+    $prev = Read-ClaudeChat $Dir
+    if ($prev) {
+        $q = [string](@($prev.Messages | Where-Object { $_.role -eq 'user' }) | Select-Object -Last 1).content
+        $q = ($q -replace '\s+', ' ').Trim(); if ($q.Length -gt 70) { $q = $q.Substring(0, 70) + '...' }
+        Write-Host ''
+        Write-Host "Есть прошлый разговор ($($prev.Saved), сообщений: $($prev.Messages.Count)). Последний вопрос: $q" -ForegroundColor Cyan
+        $a = Read-Host 'Продолжить его? Enter — да, н — начать новый'
+        if ($a -and $a.Trim() -match '^(н|n|нет|no)$') {
+            Save-ClaudeChat $Dir $model @()
+            Write-Host 'Прошлый разговор стёрт, начинаем новый.' -ForegroundColor Cyan
+        } else {
+            foreach ($m in $prev.Messages) { [void]$history.Add($m) }
+            if (-not $Model -and $prev.Model -and ($ids -contains $prev.Model)) { $model = $prev.Model }
+            Write-Host 'Продолжаем: Claude помнит прошлую переписку.' -ForegroundColor Cyan
+        }
+    }
+
+    Write-Host ''
+    Write-Host "Модель: $model" -ForegroundColor Green
+    Write-Host 'Пиши вопрос и жми Enter. Длинный текст просто вставь целиком (правая кнопка мыши или Ctrl+V).' -ForegroundColor Green
+    Write-Host 'Команды: /code — скопировать код из ответа, /copy — весь ответ, /new — новый разговор,' -ForegroundColor Green
+    Write-Host '         /model sonnet|opus|haiku — сменить модель, /exit — выйти,' -ForegroundColor Green
+    Write-Host '         /forget — стереть с ПК ключ и переписку. Esc — остановить ответ.' -ForegroundColor Green
+    Write-Host 'Окно «замерло» и в заголовке «Выделить»? Это щелчок мышью в окне: нажми Esc.' -ForegroundColor DarkGray
+
+    $last = ''; $tIn = 0; $tOut = 0
+    for ($i = $history.Count - 1; $i -ge 0; $i--) { if ($history[$i].role -eq 'assistant') { $last = $history[$i].content; break } }
+    while ($true) {
+        Write-Host ''
+        $line = Read-ClaudeLine 'Ты'
+        if ($null -eq $line) { break }
+        $t = $line.Trim()
+        if (-not $t) { continue }
+
+        if ($t -match '^/(exit|quit|q|выход)$') { break }
+        if ($t -eq '/forget') {
+            $history.Clear(); $key = $null
+            Remove-Item -LiteralPath $Dir -Recurse -Force -ErrorAction SilentlyContinue
+            if (Test-Path -LiteralPath $Dir) { Write-Host "Не всё стёрлось: удали папку $Dir вручную." -ForegroundColor Red }
+            else { Write-Host 'Стёрто с этого ПК: ключ и переписка. Окно можно закрыть.' -ForegroundColor Green }
+            return
+        }
+        if ($t -eq '/new') {
+            $history.Clear(); $last = ''; Save-ClaudeChat $Dir $model $history
+            Write-Host 'Начали заново: Claude больше не помнит прошлую переписку.' -ForegroundColor Cyan; continue
+        }
+        if ($t -eq '/copy') {
+            if ($last) { Set-Clipboard -Value $last; Write-Host 'Ответ скопирован: вставляй Ctrl+V.' -ForegroundColor Cyan } else { Write-Host 'Ответа ещё нет.' -ForegroundColor Yellow }
+            continue
+        }
+        if ($t -eq '/code') {
+            $blocks = [regex]::Matches($last, '(?s)```[^\r\n]*\r?\n(.*?)```')
+            if ($blocks.Count) {
+                Set-Clipboard -Value (($blocks | ForEach-Object { $_.Groups[1].Value.TrimEnd() }) -join "`r`n`r`n")
+                Write-Host "Код скопирован (блоков: $($blocks.Count)): вставляй Ctrl+V." -ForegroundColor Cyan
+            } else { Write-Host 'В последнем ответе нет блока кода.' -ForegroundColor Yellow }
+            continue
+        }
+        if ($t -match '^/model\s*(.*)$') {
+            $w = $Matches[1].Trim()
+            if ($w) {
+                $m = Select-ClaudeModel $ids $w
+                if ($m) { $model = $m; Save-ClaudeChat $Dir $model $history; Write-Host "Модель: $model" -ForegroundColor Cyan }
+                else { Write-Host "Нет такой модели: $w" -ForegroundColor Yellow }
+            } else { Write-Host "Сейчас: $model. Есть: $(($ids | Select-Object -First 8) -join ', ')" -ForegroundColor Cyan }
+            continue
+        }
+        if ($t -match '^/') { Write-Host 'Команды: /code /copy /new /model /exit /forget' -ForegroundColor Yellow; continue }
+
+        if ($t -eq '<<') {
+            $parts = New-Object Collections.Generic.List[string]
+            while ($true) { $l = Read-Host '..'; if ($null -eq $l -or $l.Trim() -eq '>>') { break }; $parts.Add($l) }
+            $t = ($parts -join "`n").Trim()
+            if (-not $t) { continue }
+        }
+
+        [void]$history.Add(@{ role = 'user'; content = $t })
+        Write-Host ''
+        Write-Host 'Claude: ' -ForegroundColor Magenta -NoNewline
+        try {
+            $r = Invoke-ClaudeStream $Api $key $model $history.ToArray()
+            if ($r.Stop -eq 'esc') { Write-Host '(ответ остановлен)' -ForegroundColor Yellow }
+            if ($r.Stop -eq 'max_tokens') { Write-Host '(ответ упёрся в предел длины — напиши «продолжи»)' -ForegroundColor Yellow }
+            if ($r.Text) {
+                [void]$history.Add(@{ role = 'assistant'; content = $r.Text }); $last = $r.Text
+                Save-ClaudeChat $Dir $model $history
+            } else { $history.RemoveAt($history.Count - 1) }
+            $tIn += $r.In + $r.Cached; $tOut += $r.Out
+            Write-Host ("[токены: вход {0} (из кэша {1}), ответ {2}; за окно всего {3} / {4}]" -f ($r.In + $r.Cached), $r.Cached, $r.Out, $tIn, $tOut) -ForegroundColor DarkGray
+        } catch {
+            $history.RemoveAt($history.Count - 1)
+            Write-Host ''
+            Write-Host (Get-ClaudeError $_ $Api) -ForegroundColor Red
+        }
+    }
+    Write-Host 'Чат закрыт. Ключ и переписка остались на этом ПК: в следующий раз — только строка. Стереть: /forget' -ForegroundColor Green
+}
+
+Start-ClaudeChat

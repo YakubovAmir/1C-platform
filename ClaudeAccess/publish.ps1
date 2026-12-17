@@ -5,10 +5,15 @@
 #   вариант А (Tailscale):                  https://yakubovamir.github.io/t/    -> index.html
 #   вариант Б (туннель через офисный сервер): https://yakubovamir.github.io/t/b/  -> b/index.html
 #   вариант В (Б без прав администратора):    https://yakubovamir.github.io/t/c/  -> c/index.html (из setup-c.ps1)
+#   вариант К (чат с Claude в PowerShell):    https://yakubovamir.github.io/t/k/  -> k/index.html (из chat.ps1, без секретов)
 # Исходники лежат здесь.
 #   .\publish.ps1               А: создать свежий одноразовый ключ Tailscale, выложить скрипт, дождаться ссылки
 #   .\publish.ps1 -Tunnel       Б и В: создать свежий ключ туннеля, разрешить его на сервере-посреднике, выложить оба скрипта
-#   .\publish.ps1 -Off          выключить все ссылки (заглушки), отозвать ключи Tailscale и ключ туннеля
+#   .\publish.ps1 -Off          выключить ссылки А, Б, В (заглушки), отозвать ключи Tailscale и ключ туннеля
+#   .\publish.ps1 -Chat         К: выложить чат chat.ps1 (открытых ключей в нём нет; -Off его не трогает)
+#   .\publish.ps1 -Chat -Key    К с ключом под паролем: спросить API-ключ и пароль (скрыто), зашифровать, выложить;
+#                               на другом ПК тогда спрашивается пароль. Потом и простой -Chat выкладывает тот же ключ.
+#   .\publish.ps1 -Chat -NoKey  К без ключа: убрать ключ с сайта (на ПК снова вставляют сам ключ)
 #   .\publish.ps1 -SaveOAuth    один раз: сохранить OAuth client Tailscale (ID и секрет вводятся скрыто)
 #   .\publish.ps1 -ForgetOAuth  удалить сохранённый OAuth client с этого компьютера
 #   .\publish.ps1 -AskKey       А без OAuth: вставить готовый ключ (tskey-auth-...)
@@ -19,6 +24,9 @@ param(
     [switch]$ForgetOAuth,
     [switch]$AskKey,
     [switch]$NoWait,
+    [switch]$Chat,
+    [Alias('Key')][switch]$ChatKey,        # не $Key: это имя уже занято ключом Tailscale ниже
+    [Alias('NoKey')][switch]$NoChatKey,
     [string]$BaseUrl    = 'https://yakubovamir.github.io/t/',
     [string]$Repo       = 'https://github.com/YakubovAmir/t.git',
     [string]$Branch     = 'main',
@@ -38,10 +46,13 @@ Set-Location -LiteralPath $PSScriptRoot
 $Api       = 'https://api.tailscale.com/api/v2'
 # Зашифровано Windows (DPAPI): расшифровать может только этот пользователь на этом компьютере.
 $OAuthFile = Join-Path $env:LOCALAPPDATA 'ClaudeAccess\tailscale-oauth.xml'
+# Ключ чата К, зашифрованный паролем (тот же текст, что лежит на сайте): чтобы простой -Chat его не терял.
+$VaultFile = Join-Path $env:LOCALAPPDATA 'ClaudeAccess\chat-vault.txt'
 $KeyNote   = 'ClaudeAccess testpc'
 $UrlA      = $BaseUrl
 $UrlB      = $BaseUrl.TrimEnd('/') + '/b/'
 $UrlC      = $BaseUrl.TrimEnd('/') + '/c/'
+$UrlK      = $BaseUrl.TrimEnd('/') + '/k/'
 $RelayAk   = 'C:\Users\claudetunnel\.ssh\authorized_keys'
 $Stub      = "Write-Host 'Ссылка выключена. Попроси у владельца новую.' -ForegroundColor Yellow`n"
 
@@ -226,6 +237,65 @@ if ($Off) {
     return
 }
 
+# --- Вариант К: чат с Claude прямо в PowerShell. Открытых секретов в скрипте нет: API-ключ либо вписывают на ПК,
+#     либо он лежит в скрипте зашифрованным паролем владельца (-Key) ---
+if ($Chat) {
+    $textK = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'chat.ps1'))
+    if ($NoChatKey) {
+        Remove-Item -LiteralPath $VaultFile -Force -ErrorAction SilentlyContinue
+        Write-Host 'Ключ убираю: чат выложится без него.'
+    }
+    if ($ChatKey) {
+        # Шифрование берём из самого chat.ps1, чтобы выложенное точно расшифровалось там
+        $names = 'Get-ClaudePlain', 'Get-ClaudeWebError', 'Get-ClaudeStatus', 'Get-ClaudeError', 'Get-ClaudeModels',
+                 'Get-ClaudeVaultKeys', 'Get-ClaudeVaultMac', 'Protect-ClaudeVault', 'Unprotect-ClaudeVault'
+        $ast = [Management.Automation.Language.Parser]::ParseInput($textK, [ref]$null, [ref]$null)
+        $defs = $ast.FindAll({ param($n) $n -is [Management.Automation.Language.FunctionDefinitionAst] -and $names -contains $n.Name }, $true)
+        foreach ($d in $defs) { . ([scriptblock]::Create($d.Extent.Text)) }
+        if (@($defs).Count -ne $names.Count) { throw 'В chat.ps1 не нашлись функции шифрования.' }
+
+        Write-Host 'Вставь API-ключ для чата (sk-ant-...): правая кнопка мыши или Ctrl+V, потом Enter. Видны звёздочки.'
+        $plain = (Get-ClaudePlain (Read-Host -AsSecureString 'API-ключ')).Trim()
+        if ($plain -notmatch '^sk-ant-[A-Za-z0-9_-]{20,}$') { throw 'Это не похоже на API-ключ: он начинается с sk-ant- и идёт без пробелов.' }
+        $apiKey = ConvertTo-SecureString $plain -AsPlainText -Force; $plain = $null
+        try { $null = Get-ClaudeModels 'https://api.anthropic.com' $apiKey }
+        catch { throw "Ключ не прошёл проверку: $(Get-ClaudeError $_ 'https://api.anthropic.com')" }
+        Write-Host 'Ключ рабочий. Теперь пароль: от 10 символов, лучше латиницей (на чужом ПК раскладка может быть другой),'
+        Write-Host 'и не тот, что уже стоит где-то ещё: зашифрованный ключ лежит на публичном сайте.'
+        $pw1 = Read-Host -AsSecureString 'Пароль'
+        $pw2 = Read-Host -AsSecureString 'Пароль ещё раз'
+        if ((Get-ClaudePlain $pw1) -cne (Get-ClaudePlain $pw2)) { throw 'Пароли не совпали. Запусти ещё раз.' }
+        if ($pw1.Length -lt 10) { throw "Пароль короче 10 символов ($($pw1.Length)). Запусти ещё раз." }
+        Write-Host 'Шифрую...' -ForegroundColor DarkGray
+        $vault = Protect-ClaudeVault $apiKey $pw1
+        $back = Unprotect-ClaudeVault $vault $pw2
+        if (-not $back -or (Get-ClaudePlain $back) -cne (Get-ClaudePlain $apiKey)) { throw 'Проверка шифрования не прошла: ничего не выложено.' }
+        $apiKey = $null; $back = $null; $pw1 = $null; $pw2 = $null
+        New-Item -ItemType Directory -Force -Path (Split-Path $VaultFile) | Out-Null
+        [IO.File]::WriteAllText($VaultFile, $vault)
+        Write-Host 'Ключ зашифрован паролем.' -ForegroundColor Green
+    }
+    $vault = if (Test-Path -LiteralPath $VaultFile) { [IO.File]::ReadAllText($VaultFile).Trim() } else { '' }
+    if ($vault) {
+        if ($vault -notmatch '^v1:\d+(:[A-Za-z0-9+/=]+){4}$') { throw "Файл $VaultFile испорчен: выложи ключ заново (-Chat -Key)." }
+        $line = "`$ClaudeChatVault = ''"
+        if (([regex]::Matches($textK, [regex]::Escape($line))).Count -ne 1) { throw 'В chat.ps1 нет ровно одной строки $ClaudeChatVault = ''''.' }
+        $textK = $textK.Replace($line, "`$ClaudeChatVault = '$vault'")
+        Write-Host 'Чат выложится с ключом под паролем.'
+    }
+    Publish-Files @{ 'k/index.html' = $textK } 'Publish the Claude chat script (variant K)'
+    if ($NoWait) { Write-Host 'Чат К выложен. GitHub обновит ссылку за 1-2 минуты.' -ForegroundColor Green; return }
+    Write-Host 'Чат К выложен. Жду, пока GitHub обновит ссылку...'
+    if (Wait-Url $UrlK $textK) {
+        Write-Host 'Готово. На любом ПК в обычном PowerShell:' -ForegroundColor Green
+        Write-Host "  irm $($UrlK.TrimEnd('/')) | iex" -ForegroundColor White
+        Write-Host 'Ошибка «защищенный канал SSL/TLS» (чистая Windows 10) — тогда так:' -ForegroundColor Green
+        Write-Host "  [Net.ServicePointManager]::SecurityProtocol=3072;irm $($UrlK.TrimEnd('/'))|iex" -ForegroundColor White
+        if ($vault) { Write-Host 'На новом ПК чат спросит пароль вместо ключа.' -ForegroundColor Green }
+    } else { Write-Host 'За 5 минут ссылка не обновилась. Проверь на GitHub: YakubovAmir/t → Settings → Pages.' -ForegroundColor Yellow }
+    return
+}
+
 # --- Вариант Б: туннель через сервер-посредник ---
 if ($Tunnel) {
     $hk = & ssh-keygen -F $RelayKnown 2>$null | Where-Object { $_ -and $_ -notmatch '^#' } |
@@ -266,6 +336,9 @@ if ($Tunnel) {
         Write-Host 'Готово. На тестовом ПК можно вписывать:' -ForegroundColor Green
         Write-Host "  irm $($UrlB.TrimEnd('/')) | iex     (PowerShell от администратора)" -ForegroundColor White
         Write-Host "  irm $($UrlC.TrimEnd('/')) | iex     (без прав администратора)" -ForegroundColor White
+        Write-Host 'Ошибка «защищенный канал SSL/TLS» (чистая Windows 10) — тогда так:' -ForegroundColor Green
+        Write-Host "  [Net.ServicePointManager]::SecurityProtocol=3072;irm $($UrlB.TrimEnd('/'))|iex" -ForegroundColor White
+        Write-Host "  [Net.ServicePointManager]::SecurityProtocol=3072;irm $($UrlC.TrimEnd('/'))|iex" -ForegroundColor White
     } else { Write-Host 'За 5 минут ссылки не обновились. Проверь на GitHub: YakubovAmir/t → Settings → Pages.' -ForegroundColor Yellow }
     return
 }
@@ -312,4 +385,6 @@ if (-not $ready) {
 } else {
     Write-Host 'Готово. На тестовом ПК можно вписывать:' -ForegroundColor Green
     Write-Host "  irm $($UrlA.TrimEnd('/')) | iex" -ForegroundColor White
+    Write-Host 'Ошибка «защищенный канал SSL/TLS» (чистая Windows 10) — тогда так:' -ForegroundColor Green
+    Write-Host "  [Net.ServicePointManager]::SecurityProtocol=3072;irm $($UrlA.TrimEnd('/'))|iex" -ForegroundColor White
 }
