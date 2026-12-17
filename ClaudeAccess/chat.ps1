@@ -220,16 +220,19 @@ function Get-ClaudeClipImage {
 # /печать — набрать код из ответа в окно, которое будет впереди через N секунд, как с клавиатуры.
 #   Каждый символ набирается кодом Alt+ддд на цифровом блоке (кодовая страница 866), пробел, Tab и Enter —
 #   своими клавишами: так русские и латинские буквы не зависят от раскладки. «» и — заменяются на " и -.
-#   Набор останавливается, если впереди оказалось другое окно.
+#   Стоп: Ctrl два раза или щелчок мышью — в том числе когда клавиатура у окна виртуалки; ещё — если впереди
+#   оказалось другое окно. Остальные клавиши, пока идёт набор, в окна не попадают.
+# Имя класса менять при каждой правке его кода: в том же окне PowerShell старый класс уже не заменить.
 function Initialize-ClaudeNative {
     Add-Type -AssemblyName System.Drawing, System.Windows.Forms
-    if ('ClaudeNative' -as [type]) { return }
+    if ('ClaudeWin' -as [type]) { return }
     Add-Type -TypeDefinition @'
 using System;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-public static class ClaudeNative {
+using System.Diagnostics;
+public static class ClaudeWin {
     [StructLayout(LayoutKind.Sequential)] struct KEYBDINPUT { public ushort wVk; public ushort wScan; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
     [StructLayout(LayoutKind.Sequential)] struct MOUSEINPUT { public int dx; public int dy; public uint mouseData; public uint dwFlags; public uint time; public IntPtr dwExtraInfo; }
     [StructLayout(LayoutKind.Explicit)] struct UNION { [FieldOffset(0)] public MOUSEINPUT mi; [FieldOffset(0)] public KEYBDINPUT ki; }
@@ -240,15 +243,123 @@ public static class ClaudeNative {
     [DllImport("user32.dll")] public static extern bool GetWindowRect(IntPtr h, out RECT r);
     [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
     [DllImport("kernel32.dll")] public static extern IntPtr GetConsoleWindow();
-    [DllImport("winmm.dll")] static extern uint timeBeginPeriod(uint p);
-    [DllImport("winmm.dll")] static extern uint timeEndPeriod(uint p);
+    [StructLayout(LayoutKind.Sequential)] struct KBDLL { public uint vk, scan, flags, time; public IntPtr extra; }
+    [StructLayout(LayoutKind.Sequential)] struct MSLL { public int x, y; public uint data, flags, time; public IntPtr extra; }
+    [StructLayout(LayoutKind.Sequential)] struct MSG { public IntPtr hwnd; public uint message; public IntPtr wParam, lParam; public uint time; public int x, y; }
+    delegate IntPtr HookProc(int code, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", SetLastError = true)] static extern IntPtr SetWindowsHookEx(int id, HookProc fn, IntPtr mod, uint tid);
+    [DllImport("user32.dll")] static extern bool UnhookWindowsHookEx(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr CallNextHookEx(IntPtr h, int code, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern IntPtr GetModuleHandle(string name);
+    [DllImport("user32.dll")] static extern int GetMessage(out MSG m, IntPtr h, uint min, uint max);
+    [DllImport("user32.dll")] static extern bool PeekMessage(out MSG m, IntPtr h, uint min, uint max, uint remove);
+    [DllImport("user32.dll")] static extern bool PostThreadMessage(uint tid, uint msg, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
     static readonly ushort[] NumScan = { 0x52, 0x4F, 0x50, 0x51, 0x4B, 0x4C, 0x4D, 0x47, 0x48, 0x49 };
-    public static string Stop = "";
+    static readonly IntPtr Mark = new IntPtr(0x434C4155);   // «CLAU» — так помечены наши нажатия
+    public static string Stop = "";        // почему набор встал: ctrl, click, window; пусто — набрал всё
+    public static bool Watching;           // перехват стоял: Ctrl два раза и щелчок работали
+    static volatile int stopBy;            // 1 — Ctrl два раза, 2 — щелчок мышью
+    static readonly HookProc keyProc = OnKey, mouseProc = OnMouse;
+    static IntPtr keyHook, mouseHook;
+    static uint watchThreadId;
+    static Thread watcher;
+    static bool[] held = new bool[256];    // настоящие клавиши, которые мы не пустили, — их отпускание тоже не пускать
+    static int buttons;                    // то же для кнопок мыши
+    static bool ctrlDown, dirty;
+    static uint downAt, lastUpAt;
+    static int taps;
+
+    // Перехват клавиатуры на время набора. Ставится, когда набор начинается, — позже, чем свой перехват ставит
+    // программа виртуалки (когда её окно получает клавиатуру), а Windows спрашивает первым последний поставленный.
+    // Наши нажатия (с меткой) идут дальше как есть; настоящие — никуда не идут. Ctrl два раза — стоп:
+    // два коротких нажатия Ctrl без других клавиш, второе — не позже 0,4 с после первого (как у ask-agent.ps1).
+    static IntPtr OnKey(int code, IntPtr w, IntPtr l) {
+        if (code >= 0) {
+            KBDLL k = (KBDLL)Marshal.PtrToStructure(l, typeof(KBDLL));
+            if (k.extra != Mark) {
+                int msg = w.ToInt32();
+                bool down = msg == 0x100 || msg == 0x104, up = msg == 0x101 || msg == 0x105;
+                bool ctrl = k.vk == 0xA2 || k.vk == 0xA3 || k.vk == 0x11;
+                if (ctrl && down) {
+                    if (!ctrlDown) {   // повтор при удержании не считается
+                        ctrlDown = true; dirty = false; downAt = k.time;
+                        if (k.time - lastUpAt > 400) taps = 0;
+                    }
+                } else if (ctrl && up) {
+                    if (ctrlDown) {
+                        ctrlDown = false;
+                        if (!dirty && k.time - downAt < 400) {
+                            taps++; lastUpAt = k.time;
+                            if (taps >= 2) { taps = 0; stopBy = 1; }
+                        } else taps = 0;
+                    }
+                } else if (down) { dirty = true; taps = 0; }
+                int vk = (int)(k.vk & 0xFF);
+                if (down) { held[vk] = true; return new IntPtr(1); }
+                if (up && held[vk]) { held[vk] = false; return new IntPtr(1); }
+            }
+        }
+        return CallNextHookEx(IntPtr.Zero, code, w, l);
+    }
+    // Щелчок любой кнопкой мыши — стоп; сам щелчок никуда не идёт (курсор в окне остаётся там, где набор встал).
+    static IntPtr OnMouse(int code, IntPtr w, IntPtr l) {
+        if (code >= 0) {
+            MSLL m = (MSLL)Marshal.PtrToStructure(l, typeof(MSLL));
+            if (m.extra != Mark) {
+                int msg = w.ToInt32(), b = 0;
+                bool down = false;
+                switch (msg) {
+                    case 0x201: b = 1; down = true; break; case 0x202: b = 1; break;   // левая
+                    case 0x204: b = 2; down = true; break; case 0x205: b = 2; break;   // правая
+                    case 0x207: b = 4; down = true; break; case 0x208: b = 4; break;   // средняя
+                    case 0x20B: b = 8; down = true; break; case 0x20C: b = 8; break;   // боковые
+                }
+                if (b != 0 && down) { buttons |= b; stopBy = 2; return new IntPtr(1); }
+                if (b != 0 && (buttons & b) != 0) { buttons &= ~b; return new IntPtr(1); }
+            }
+        }
+        return CallNextHookEx(IntPtr.Zero, code, w, l);
+    }
+    // Перехват живёт в своём потоке с очередью сообщений: так он отвечает сразу, пока набор спит между нажатиями.
+    static bool WatchOn() {
+        stopBy = 0; taps = 0; ctrlDown = false; dirty = false; lastUpAt = 0; held = new bool[256]; buttons = 0;
+        keyHook = IntPtr.Zero; mouseHook = IntPtr.Zero;
+        ManualResetEvent ready = new ManualResetEvent(false);
+        watcher = new Thread(delegate() {
+            MSG m;
+            PeekMessage(out m, IntPtr.Zero, 0, 0, 0);   // у потока появляется очередь сообщений
+            watchThreadId = GetCurrentThreadId();
+            IntPtr mod = GetModuleHandle(null);
+            keyHook = SetWindowsHookEx(13, keyProc, mod, 0);     // WH_KEYBOARD_LL
+            mouseHook = SetWindowsHookEx(14, mouseProc, mod, 0); // WH_MOUSE_LL
+            ready.Set();
+            while (GetMessage(out m, IntPtr.Zero, 0, 0) > 0) { }
+            if (keyHook != IntPtr.Zero) UnhookWindowsHookEx(keyHook);
+            if (mouseHook != IntPtr.Zero) UnhookWindowsHookEx(mouseHook);
+        });
+        watcher.IsBackground = true;
+        watcher.Start();
+        ready.WaitOne(3000);
+        return keyHook != IntPtr.Zero && mouseHook != IntPtr.Zero;
+    }
+    static void WatchOff() {
+        if (watcher == null) return;
+        PostThreadMessage(watchThreadId, 0x12, IntPtr.Zero, IntPtr.Zero);   // WM_QUIT
+        watcher.Join(3000);
+        watcher = null;
+    }
     static void Key(ushort vk, ushort scan, bool up, int delay) {
         INPUT[] a = new INPUT[1];
-        a[0].type = 1; a[0].u.ki.wVk = vk; a[0].u.ki.wScan = scan; a[0].u.ki.dwFlags = up ? 2u : 0u;
+        a[0].type = 1; a[0].u.ki.wVk = vk; a[0].u.ki.wScan = scan; a[0].u.ki.dwFlags = up ? 2u : 0u; a[0].u.ki.dwExtraInfo = Mark;
         SendInput(1, a, Marshal.SizeOf(typeof(INPUT)));
-        if (delay > 0) Thread.Sleep(delay);
+        if (delay > 0) Wait(delay);
+    }
+    // Пауза по часам, а не Sleep: на Windows 11 Sleep(1) бывает 15 мс (окно чата закрыто другими окнами) —
+    // и набор тогда в 10 раз медленнее. Ядро процессора на время набора занято — это нормально.
+    static void Wait(int ms) {
+        long end = Stopwatch.GetTimestamp() + ms * Stopwatch.Frequency / 1000;
+        while (Stopwatch.GetTimestamp() < end) Thread.Yield();
     }
     static void Press(ushort vk, ushort scan, int delay) { Key(vk, scan, false, delay); Key(vk, scan, true, delay); }
     // Символы, которых нет в кодировке 866, — на похожие обычные
@@ -275,9 +386,11 @@ public static class ClaudeNative {
         IntPtr w = GetForegroundWindow();
         Encoding enc = Encoding.GetEncoding(oem ? 866 : 1251, new EncoderReplacementFallback("?"), new DecoderReplacementFallback("?"));
         int n = 0;
-        timeBeginPeriod(1);                      // иначе Sleep(1) длится 15 мс
+        Watching = WatchOn();
         try {
-            foreach (char c in text) {
+            foreach (char c in text) {           // стоп — только между символами: символ из Alt+ддд не рвём
+                if (stopBy == 1) { Stop = "ctrl"; return n; }
+                if (stopBy == 2) { Stop = "click"; return n; }
                 if (GetForegroundWindow() != w) { Stop = "window"; return n; }
                 if (c == '\r') { n++; continue; }
                 if (c == '\n') Press(0x0D, 0x1C, delay);
@@ -292,13 +405,13 @@ public static class ClaudeNative {
                 }
                 n++;
             }
-        } finally { timeEndPeriod(1); }
+        } finally { WatchOff(); }
         return n;
     }
     public static int TypeText(string text, int delay) { return TypeText(text, delay, true); }
 }
 '@
-    try { [void][ClaudeNative]::SetProcessDPIAware() } catch { }   # координаты окон — в настоящих точках экрана
+    try { [void][ClaudeWin]::SetProcessDPIAware() } catch { }   # координаты окон — в настоящих точках экрана
 }
 function Wait-ClaudeCountdown([int]$Sec, [string]$What) {
     Write-Host "Переключись в нужное окно: через $Sec с $What." -ForegroundColor Cyan
@@ -308,10 +421,10 @@ function Wait-ClaudeCountdown([int]$Sec, [string]$What) {
 # Снимок окна, которое сейчас впереди (если впереди сам чат — весь главный экран)
 function Get-ClaudeScreenImage {
     Initialize-ClaudeNative
-    $h = [ClaudeNative]::GetForegroundWindow()
-    $r = New-Object ClaudeNative+RECT
+    $h = [ClaudeWin]::GetForegroundWindow()
+    $r = New-Object ClaudeWin+RECT
     $rect = [Drawing.Rectangle]::Empty
-    if ($h -ne [IntPtr]::Zero -and $h -ne [ClaudeNative]::GetConsoleWindow() -and [ClaudeNative]::GetWindowRect($h, [ref]$r)) {
+    if ($h -ne [IntPtr]::Zero -and $h -ne [ClaudeWin]::GetConsoleWindow() -and [ClaudeWin]::GetWindowRect($h, [ref]$r)) {
         $rect = [Drawing.Rectangle]::Intersect([Drawing.Rectangle]::FromLTRB($r.Left, $r.Top, $r.Right, $r.Bottom),
                                                [Windows.Forms.SystemInformation]::VirtualScreen)
     }
@@ -496,10 +609,12 @@ function Start-ClaudeChat {
     Write-Host '         /скрин что здесь не так?' -ForegroundColor Green
     Write-Host 'Виртуалка без общего буфера: /экран 5 — через 5 с снимет окно, которое впереди (переключись в виртуалку);' -ForegroundColor Green
     Write-Host '         /печать 5 — через 5 с наберёт код из ответа в окно впереди (лучше Блокнот в виртуалке).' -ForegroundColor Green
+    Write-Host '         Стоп — Ctrl два раза (или щелчок мышью); продолжить с того же места — /печать дальше.' -ForegroundColor Green
     Write-Host 'Окно «замерло» и в заголовке «Выделить»? Это щелчок мышью в окне: нажми Esc.' -ForegroundColor DarkGray
 
     $last = ''; $tIn = 0; $tOut = 0
     $pending = New-Object Collections.ArrayList      # скриншоты, которые уйдут со следующим вопросом
+    $typeText = ''; $typeAt = 0                      # что набирает /печать и сколько уже набрано (для «/печать дальше»)
     for ($i = $history.Count - 1; $i -ge 0; $i--) { if ($history[$i].role -eq 'assistant') { $last = $history[$i].content; break } }
     while ($true) {
         Write-Host ''
@@ -542,25 +657,40 @@ function Start-ClaudeChat {
             continue
         }
         # Набрать код из последнего ответа в другое окно (виртуалку), как с клавиатуры
-        if ($t -match '^[/.](печать|type)(\s+(\d{1,2}))?(\s+(медленно|быстро|slow|fast))?$') {
-            $sec = if ($Matches[3]) { [int]$Matches[3] } else { 5 }
-            $delay = switch -regex ([string]$Matches[5]) { '^(медленно|slow)$' { 5 } '^(быстро|fast)$' { 0 } default { 1 } }
-            $blocks = [regex]::Matches($last, '(?s)```[^\r\n]*\r?\n(.*?)```')
-            $text = if ($blocks.Count) { ($blocks | ForEach-Object { $_.Groups[1].Value.TrimEnd() }) -join "`n`n" } else { $last.Trim() }
-            if (-not $text) { Write-Host 'Ответа ещё нет: набирать нечего.' -ForegroundColor Yellow; continue }
+        if ($t -match '^[/.](печать|type)(\s+(дальше|next))?(\s+(\d{1,2}))?(\s+(медленно|быстро|slow|fast))?$') {
+            $more = [bool]$Matches[3]
+            $sec = if ($Matches[5]) { [int]$Matches[5] } else { 5 }
+            $delay = switch -regex ([string]$Matches[7]) { '^(медленно|slow)$' { 5 } '^(быстро|fast)$' { 0 } default { 2 } }
             try { Initialize-ClaudeNative } catch { Write-Host "Набор здесь не работает: $($_.Exception.Message)" -ForegroundColor Red; continue }
-            $what = if ($blocks.Count) { "код ($($blocks.Count) блок.)" } else { 'весь ответ' }
-            Write-Host "Наберу $what, символов: $($text.Length). Лучше в Блокнот; пока набираю — мышь и клавиатуру не трогать." -ForegroundColor Cyan
+            if ($more) {
+                if (-not $typeText -or $typeAt -ge $typeText.Length) { Write-Host 'Продолжать нечего: остановленного набора нет. Набрать заново — /печать 5' -ForegroundColor Yellow; continue }
+                Write-Host "Продолжу с места, где встал: осталось символов $($typeText.Length - $typeAt). Курсор в окне должен стоять там же." -ForegroundColor Cyan
+            } else {
+                $blocks = [regex]::Matches($last, '(?s)```[^\r\n]*\r?\n(.*?)```')
+                $text = if ($blocks.Count) { ($blocks | ForEach-Object { $_.Groups[1].Value.TrimEnd() }) -join "`n`n" } else { $last.Trim() }
+                if (-not $text) { Write-Host 'Ответа ещё нет: набирать нечего.' -ForegroundColor Yellow; continue }
+                $typeText = [ClaudeWin]::Prepare(($text -replace "`r`n", "`n")); $typeAt = 0
+                $what = if ($blocks.Count) { "код ($($blocks.Count) блок.)" } else { 'весь ответ' }
+                Write-Host "Наберу $what, символов: $($typeText.Length). Лучше в Блокнот." -ForegroundColor Cyan
+            }
+            Write-Host 'Стоп — Ctrl два раза (или щелчок мышью). Пока набираю, остальные клавиши не работают.' -ForegroundColor Cyan
             Wait-ClaudeCountdown $sec 'начну набирать'
             $sw = [Diagnostics.Stopwatch]::StartNew()
-            $n = [ClaudeNative]::TypeText($text, $delay)
+            $n = [ClaudeWin]::TypeText($typeText.Substring($typeAt), $delay)
             $sw.Stop(); try { [Console]::Beep(880, 200) } catch { }
-            if ([ClaudeNative]::Stop -eq 'window') {
-                Write-Host "Остановил: впереди оказалось другое окно. Набрано $n из $($text.Length) символов." -ForegroundColor Yellow
+            $typeAt += $n
+            $why = switch ([ClaudeWin]::Stop) { 'ctrl' { 'Ctrl два раза' } 'click' { 'щелчок мышью' } 'window' { 'впереди оказалось другое окно' } default { '' } }
+            if ($why) {
+                Write-Host "Остановил: $why. Набрано $typeAt из $($typeText.Length) символов." -ForegroundColor Yellow
+                $row = ($typeText.Substring(0, $typeAt) -split "`n")[-1]
+                if ($row.Length -gt 60) { $row = '...' + $row.Substring($row.Length - 60) }
+                if ($row.Trim()) { Write-Host "Встал после: $row" -ForegroundColor Yellow } else { Write-Host 'Встал в начале строки.' -ForegroundColor Yellow }
+                Write-Host 'Продолжить: курсор — туда, где встал, потом /печать дальше' -ForegroundColor Yellow
             } else {
                 Write-Host ("Набрано {0} символов за {1:N0} с." -f $n, $sw.Elapsed.TotalSeconds) -ForegroundColor Green
                 Write-Host 'Потерялись буквы — /печать 5 медленно. Вместо букв цифры или стрелки — включи NumLock в том окне.' -ForegroundColor DarkGray
             }
+            if (-not [ClaudeWin]::Watching) { Write-Host 'Ctrl два раза и щелчок здесь не сработали бы (Windows не дала перехват): стоп — только переход в другое окно.' -ForegroundColor DarkGray }
             continue
         }
         # Снимок окна через N секунд (окно виртуалки на этом экране); можно сразу с вопросом
