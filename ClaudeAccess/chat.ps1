@@ -15,7 +15,25 @@ $ClaudeChatSystem = @'
 Отвечай на языке собеседника, просто и по делу.
 Не используй разметку Markdown: ни заголовков с #, ни **жирного**, ни таблиц. Списки — обычными строками: 1. 2. 3. или дефисами.
 Код давай целиком, в блоке ``` ... ```, чтобы его можно было скопировать командой /code.
+
+Задачи экзамена «1С:Специалист по платформе 8.3» решаются только так, как в справочниках с решениями автора (их присылает команда /задача).
+Если в вопросе есть справочник:
+- решай строго по нему: те же объекты, реквизиты, регистры, имена и порядок действий; код бери из справочника дословно;
+- своё не придумывай. Если условие с экзамена отличается — возьми решение автора и покажи только то, что меняется, с пометкой «не из решения автора»;
+- чего в справочнике нет — так и скажи, не додумывай;
+- если по справочнику видно, что это другая задача, — скажи об этом и не решай.
+Если просят решить задачу 1С без справочника — сам не решай: предложи команду /задача и вставить условие (или сначала /скрин условия). Решай сам, только если прямо попросят решить без справочника.
+Ответ по задаче 1С — для новичка:
+- первым — «О чём задача»: 2–3 строки человеческим языком;
+- дальше короткие нумерованные шаги в Конфигураторе, одно действие на шаг («зайди сюда, нажми это, впиши это»); названия меню, объектов, свойств — как в русском Конфигураторе; где можно — конструкторы;
+- код небольшими блоками, перед каждым — куда его вставить (объект, модуль, процедура);
+- «зачем» не пиши, теорию — только если спросят;
+- в конце — какие скриншоты снять: что открыть и куда нажать; под каждым подпись в одну строку.
 '@
+
+# Справочники с решениями билетов: публичный репозиторий, ветка main. Команда /задача берёт оттуда
+# «Каталог условий.md» (по нему Claude узнаёт задачу) и справочник найденной задачи.
+$ClaudeChatGuides = 'https://raw.githubusercontent.com/YakubovAmir/1C-platform/main/Разбор/Ответы'
 
 # Ключ под паролем. Пусто — на сайте ключа нет. Заполняет только publish.ps1 -Chat -Key при выкладке.
 $ClaudeChatVault = ''
@@ -435,6 +453,84 @@ function Get-ClaudeScreenImage {
     try { ConvertTo-ClaudeImage $bmp } finally { $bmp.Dispose() }
 }
 
+# --- Задачи 1С из справочников (команда /задача) ---
+
+# Файл из папки справочников в репозитории (Uri сам кодирует русские буквы и пробелы в адресе)
+function Get-ClaudeGuideText([string]$Base, [string]$Name) {
+    $wc = New-Object Net.WebClient
+    $wc.Encoding = [Text.Encoding]::UTF8
+    $wc.Headers['User-Agent'] = 'ClaudeChat'
+    try { $wc.DownloadString((New-Object Uri ($Base.TrimEnd('/') + '/' + $Name))) } finally { $wc.Dispose() }
+}
+# Каталог: строки «[Б11-ОУ] Билет 11, ОУ — …» и «файл: … | раздел: …»
+function Read-ClaudeCatalog([string]$Text) {
+    $list = New-Object Collections.ArrayList
+    $cur = $null
+    foreach ($l in ($Text -split "`r?`n")) {
+        if ($l -match '^\[([^\]]+)\] (.+)$') { $cur = @{ Id = $Matches[1]; Title = $Matches[2]; File = ''; Section = '' }; [void]$list.Add($cur) }
+        elseif ($cur -and $l -match '^файл: (.+?) \| раздел: (.+)$') { $cur.File = $Matches[1]; $cur.Section = $Matches[2] }
+    }
+    @($list | Where-Object { $_.File })
+}
+# Код задачи из того, как его набрали: «11 ОУ», «Б11-ОУ», «ОУ 11», «доп ОУ1», «БУ доп3» → Б11-ОУ, Доп-ОУ1
+function ConvertTo-ClaudeTaskId([string]$Text) {
+    $s = ($Text.Trim().ToUpper() -replace 'Ё', 'Е' -replace '[«»"]', '').Trim()
+    if ($s -match '^(?:Б|БИЛЕТ)?\s*-?\s*(\d{1,2})\s*[-,\s]?\s*(ОУ|БУ|СПР|УФ|БП)$') { return ('Б{0:D2}-{1}' -f [int]$Matches[1], $Matches[2]) }
+    if ($s -match '^(ОУ|БУ|СПР|УФ|БП)\s*-?\s*(\d{1,2})$') { return ('Б{0:D2}-{1}' -f [int]$Matches[2], $Matches[1]) }
+    if ($s -match '^ДОП\.?\s*-?\s*(ОУ|БУ|СПР|УФ)\s*-?\s*(\d)$') { return "Доп-$($Matches[1])$($Matches[2])" }
+    if ($s -match '^(ОУ|БУ|СПР|УФ)\s*-?\s*ДОП\.?\s*(\d)$') { return "Доп-$($Matches[1])$($Matches[2])" }
+    $null
+}
+# Решение одной задачи: у билета — вводная часть, «Общие объекты» и раздел задачи; у доп. задачи — весь файл.
+# «Указатель модулей» не берём.
+function Get-ClaudeGuidePart([string]$Text, [string]$Section) {
+    $sb = New-Object Text.StringBuilder
+    $head = ''
+    foreach ($l in ($Text -split "`r?`n")) {
+        if ($l -match '^## ') { $head = $l.Trim() }
+        $take = if ($Section -eq 'весь файл') { $head -ne '## Указатель модулей' }
+                else { (-not $head) -or $head -eq '## Общие объекты' -or $head -eq $Section.Trim() }
+        if ($take) { [void]$sb.AppendLine($l) }
+    }
+    $sb.ToString().Trim()
+}
+# Какая это задача: Claude сравнивает условие (текст и/или скриншоты) с каталогом. Каталог — в system с меткой кэша:
+# повторный поиск в течение 5 минут читает его из кэша. Возвращает @{ Id; Alt; Diff; Text; In; Cached; Out }.
+function Find-ClaudeTask([string]$Api, [Security.SecureString]$Key, [string]$Model, [string]$Catalog, [string]$Cond, [object[]]$Images) {
+    $rules = @'
+Тебе дают условие задачи с экзамена «1С:Специалист по платформе 8.3» (текстом и/или скриншотом) и каталог задач из справочников с решениями.
+Найди в каталоге задачу, к которой относится условие. На экзамене условия часто изменены: другие названия, добавлен склад или валюта и т. п. — ищи задачу с тем же ядром: те же документы, учёт, способ расчёта, отчёт.
+Ответь строго тремя строками, без другого текста:
+ЗАДАЧА: код из квадратных скобок, например Б11-ОУ; если ни одна не подходит — нет
+ПОХОЖЕ: код второй задачи, если не уверен, какая из двух; иначе — нет
+ОТЛИЧИЯ: одной строкой — чем условие с экзамена отличается от условия в каталоге; если ничем — нет
+'@
+    $content = @()
+    foreach ($im in @($Images)) { if ($im) { $content += , @{ type = 'image'; source = @{ type = 'base64'; media_type = $im.Type; data = $im.Data } } } }
+    $q = if ($Cond) { "Условие с экзамена:`n$Cond" } else { 'Условие с экзамена — на скриншоте.' }
+    $content += , @{ type = 'text'; text = $q }
+    $body = @{ model = $Model; max_tokens = 8000
+               system = @(@{ type = 'text'; text = $rules }, @{ type = 'text'; text = $Catalog; cache_control = @{ type = 'ephemeral' } })
+               messages = @(@{ role = 'user'; content = $content }) } | ConvertTo-Json -Depth 10 -Compress
+    $bytes = [Text.Encoding]::UTF8.GetBytes($body)
+    $req = [Net.HttpWebRequest]::Create("$Api/v1/messages")
+    $req.Method = 'POST'; $req.ContentType = 'application/json'
+    $req.Headers.Add('x-api-key', (Get-ClaudePlain $Key))
+    $req.Headers.Add('anthropic-version', '2023-06-01')
+    $req.Timeout = 300000; $req.ReadWriteTimeout = 300000
+    $req.ContentLength = $bytes.Length
+    $rs = $req.GetRequestStream(); $rs.Write($bytes, 0, $bytes.Length); $rs.Close()
+    $resp = $req.GetResponse()
+    try { $sr = New-Object IO.StreamReader($resp.GetResponseStream(), [Text.Encoding]::UTF8); $json = $sr.ReadToEnd() } finally { $resp.Close() }
+    $r = ConvertFrom-Json $json
+    $text = (@($r.content | Where-Object { $_.type -eq 'text' } | ForEach-Object { [string]$_.text }) -join "`n").Trim()
+    $pick = { param($name) if ($text -match "(?m)^\s*$name\s*:\s*\[?([^\]\r\n]+)") { $v = $Matches[1].Trim(' ', '.', ',', ']'); if ($v -notmatch '^нет$') { $v } } }
+    @{ Id = (& $pick 'ЗАДАЧА'); Alt = (& $pick 'ПОХОЖЕ')
+       Diff = $(if ($text -match '(?m)^\s*ОТЛИЧИЯ\s*:\s*(.+)$' -and $Matches[1].Trim() -notmatch '^нет\.?$') { $Matches[1].Trim() } else { '' })
+       Text = $text; In = [int]$r.usage.input_tokens + [int]$r.usage.cache_creation_input_tokens
+       Cached = [int]$r.usage.cache_read_input_tokens; Out = [int]$r.usage.output_tokens }
+}
+
 # Один ответ Claude потоком: текст печатается по мере прихода. Esc — остановить ответ.
 # Возвращает @{ Text; In; Out; Cached; Stop } или бросает исключение.
 # В истории у вопроса со скриншотами есть images; в запрос идут только 8 последних скриншотов
@@ -506,7 +602,8 @@ function Invoke-ClaudeStream([string]$Api, [Security.SecureString]$Key, [string]
 
 function Start-ClaudeChat {
     param([string]$Api = 'https://api.anthropic.com', [string]$Model = '',
-          [string]$Dir = (Join-Path $env:LOCALAPPDATA 'ClaudeChat'), [string]$Vault = $ClaudeChatVault)
+          [string]$Dir = (Join-Path $env:LOCALAPPDATA 'ClaudeChat'), [string]$Vault = $ClaudeChatVault,
+          [string]$Guides = $ClaudeChatGuides)
     if ($ExecutionContext.SessionState.LanguageMode -ne 'FullLanguage') {
         Write-Host 'PowerShell на этом ПК ограничен политикой организации: чат здесь не запустится. Нужен администратор этого ПК.' -ForegroundColor Red
         return
@@ -610,11 +707,15 @@ function Start-ClaudeChat {
     Write-Host 'Виртуалка без общего буфера: /экран 5 — через 5 с снимет окно, которое впереди (переключись в виртуалку);' -ForegroundColor Green
     Write-Host '         /печать 5 — через 5 с наберёт код из ответа в окно впереди (лучше Блокнот в виртуалке).' -ForegroundColor Green
     Write-Host '         Стоп — Ctrl два раза (или щелчок мышью); продолжить с того же места — /печать дальше.' -ForegroundColor Green
+    Write-Host 'Задача 1С: /задача и сразу вставь условие (или сначала /скрин условия) — найду её в справочниках' -ForegroundColor Green
+    Write-Host '         и решу так, как у автора. Знаешь номер — /задача 11 ОУ (или /задача доп ОУ1).' -ForegroundColor Green
     Write-Host 'Окно «замерло» и в заголовке «Выделить»? Это щелчок мышью в окне: нажми Esc.' -ForegroundColor DarkGray
 
     $last = ''; $tIn = 0; $tOut = 0
     $pending = New-Object Collections.ArrayList      # скриншоты, которые уйдут со следующим вопросом
     $typeText = ''; $typeAt = 0                      # что набирает /печать и сколько уже набрано (для «/печать дальше»)
+    $catalog = $null; $catalogText = ''              # каталог задач для /задача (скачивается при первой команде)
+    $taskCond = ''; $taskImages = @()                # условие последней /задача: для выбора «/задача Б01-ОУ» без повторной вставки
     for ($i = $history.Count - 1; $i -ge 0; $i--) { if ($history[$i].role -eq 'assistant') { $last = $history[$i].content; break } }
     while ($true) {
         Write-Host ''
@@ -693,6 +794,76 @@ function Start-ClaudeChat {
             if (-not [ClaudeWin]::Watching) { Write-Host 'Ctrl два раза и щелчок здесь не сработали бы (Windows не дала перехват): стоп — только переход в другое окно.' -ForegroundColor DarkGray }
             continue
         }
+        # Задача 1С: узнать её по условию в каталоге справочников, скачать решение автора и решать строго по нему
+        if ($t -match '(?s)^[/.](задача|task)(\s+(.*))?$') {
+            $arg = ([string]$Matches[3]).Trim()
+            if (-not $catalog) {
+                Write-Host 'Скачиваю каталог задач...' -ForegroundColor DarkGray
+                try { $catalogText = Get-ClaudeGuideText $Guides 'Каталог условий.md'; $catalog = @(Read-ClaudeCatalog $catalogText) } catch { $catalog = $null }
+                if (-not $catalog) { Write-Host "Каталог задач не скачался ($Guides). Проверь интернет и повтори." -ForegroundColor Red; $catalog = $null; continue }
+            }
+            $id = ConvertTo-ClaudeTaskId $arg
+            $diff = ''
+            if (-not $id) {
+                if (-not $arg -and -not $pending.Count) {
+                    $arg = Read-ClaudeLine 'Вставь условие задачи (Enter — отмена)'
+                    $arg = ([string]$arg).Trim()
+                    if (-not $arg) { continue }
+                }
+                $taskCond = $arg; $taskImages = @($pending.ToArray()); $pending.Clear()
+                Write-Host 'Ищу эту задачу в справочниках...' -ForegroundColor DarkGray
+                try { $f = Find-ClaudeTask $Api $key $model $catalogText $taskCond $taskImages }
+                catch {
+                    Write-Host (Get-ClaudeError $_ $Api) -ForegroundColor Red
+                    foreach ($im in $taskImages) { [void]$pending.Add($im) }
+                    continue
+                }
+                $tIn += $f.In + $f.Cached; $tOut += $f.Out
+                Write-Host ("[поиск: вход {0} (из кэша {1}), ответ {2}]" -f ($f.In + $f.Cached), $f.Cached, $f.Out) -ForegroundColor DarkGray
+                # Код из ответа — как в каталоге; если Claude написал его иначе («Б 11 ОУ»), приводим к виду каталога
+                $fid = if (@($catalog | Where-Object { $_.Id -eq $f.Id }).Count) { $f.Id } elseif ($f.Id) { ConvertTo-ClaudeTaskId $f.Id }
+                $aid = if (@($catalog | Where-Object { $_.Id -eq $f.Alt }).Count) { $f.Alt } elseif ($f.Alt) { ConvertTo-ClaudeTaskId $f.Alt }
+                $found = @($catalog | Where-Object { $fid -and $_.Id -eq $fid })
+                $alt = @($catalog | Where-Object { $aid -and $_.Id -eq $aid -and $_.Id -ne $fid })
+                if (-not $found.Count -or $alt.Count) {
+                    # решать пока нечего: скриншоты условия — обратно к следующему вопросу или к «/задача код»
+                    foreach ($im in $taskImages) { [void]$pending.Add($im) }; $taskImages = @()
+                }
+                if (-not $f.Id) {
+                    Write-Host 'Такой задачи в справочниках нет — решать её «как у автора» не по чему.' -ForegroundColor Yellow
+                    Write-Host 'Знаешь, какая это задача, — /задача 11 ОУ. Решить без справочника — попроси обычным вопросом.' -ForegroundColor Yellow
+                    continue
+                }
+                if (-not $found.Count) { Write-Host "Не понял ответ поиска: $($f.Text)" -ForegroundColor Yellow; continue }
+                if ($alt.Count) {
+                    Write-Host 'Похоже на две задачи — какую взять?' -ForegroundColor Yellow
+                    foreach ($c in @($found[0], $alt[0])) { Write-Host "  /задача $($c.Id)   $($c.Title)" -ForegroundColor Yellow }
+                    if ($f.Diff) { Write-Host "Отличия от первой: $($f.Diff)" -ForegroundColor DarkGray }
+                    Write-Host 'Условие вставлять заново не нужно.' -ForegroundColor DarkGray
+                    continue
+                }
+                $task = $found[0]; $diff = $f.Diff
+            } else {
+                $task = @($catalog | Where-Object { $_.Id -eq $id })[0]
+                if (-not $task) { Write-Host "Нет такой задачи: $arg. Коды — как Б11-ОУ, Б03-УФ, Доп-БУ1." -ForegroundColor Yellow; continue }
+                if ($pending.Count) { $taskImages = @($pending.ToArray()); $pending.Clear() }
+                if ($taskCond -or $taskImages.Count) { Write-Host 'Условие — из прошлой /задача.' -ForegroundColor DarkGray }
+            }
+            try { $part = Get-ClaudeGuidePart (Get-ClaudeGuideText $Guides $task.File) $task.Section }
+            catch { Write-Host "Справочник «$($task.File)» не скачался: $($_.Exception.Message)" -ForegroundColor Red; continue }
+            if (-not $part) { Write-Host "В справочнике «$($task.File)» не нашёл раздел задачи." -ForegroundColor Red; continue }
+            Write-Host "Задача: $($task.Title)" -ForegroundColor Cyan
+            if ($diff) { Write-Host "Отличия от справочника: $diff" -ForegroundColor Cyan }
+            Write-Host "Решение автора скачано ($($part.Length) символов), решаю по нему." -ForegroundColor DarkGray
+            $cond = if ($taskCond) { "Условие с экзамена:`n$taskCond" } elseif ($taskImages.Count) { 'Условие с экзамена — на скриншоте.' }
+                    else { 'Условие с экзамена не дали: расскажи решение этой задачи из справочника.' }
+            $t = "Справочник по задаче «$($task.Title)» — решение автора. Решай строго по нему.`n" +
+                 "<<<справочник`n$part`nсправочник>>>`n`n$cond`n" +
+                 $(if ($diff) { "Чем условие отличается от справочника (первая проверка): $diff`n" } else { '' }) +
+                 'Реши эту задачу по справочнику, в формате из инструкции.'
+            foreach ($im in $taskImages) { [void]$pending.Add($im) }
+            $taskCond = ''; $taskImages = @()
+        }
         # Снимок окна через N секунд (окно виртуалки на этом экране); можно сразу с вопросом
         $img = $null
         if ($t -match '(?s)^[/.](экран|shot)(\s+(\d{1,2}))?(\s+(.*))?$') {
@@ -722,7 +893,7 @@ function Start-ClaudeChat {
             }
             $t = $q.Trim()
         }
-        if ($t -match '^/') { Write-Host 'Команды: /скрин /экран /печать /code /copy /new /model /exit /forget' -ForegroundColor Yellow; continue }
+        if ($t -match '^/') { Write-Host 'Команды: /задача /скрин /экран /печать /code /copy /new /model /exit /forget' -ForegroundColor Yellow; continue }
 
         if ($t -eq '<<') {
             $parts = New-Object Collections.Generic.List[string]
@@ -733,6 +904,7 @@ function Start-ClaudeChat {
 
         $msg = @{ role = 'user'; content = $t }
         if ($pending.Count) { $msg.images = @($pending.ToArray()); $pending.Clear() }
+        $taskCond = ''; $taskImages = @()       # условие прошлой /задача после любого вопроса больше не подставляется
         [void]$history.Add($msg)
         Write-Host ''
         Write-Host 'Claude: ' -ForegroundColor Magenta -NoNewline
